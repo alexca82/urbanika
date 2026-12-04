@@ -1,11 +1,13 @@
-<title>Quartieri</title>
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Urbanika</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#16202a">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Quartieri">
+<meta name="apple-mobile-web-app-title" content="Urbanika">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -69,7 +71,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#2b0c06}
 .hint{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;max-width:min(560px,100%);color:var(--paper)}
-.hint::before{content:"Consiglio";font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-right:8px;font-weight:600}
+.hint::before{content:var(--tip-label,"Consiglio");font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-right:8px;font-weight:600}
 
 /* ---------- vassoio attrezzi ---------- */
 .tray{position:fixed;left:0;right:0;bottom:0;z-index:5;pointer-events:none;
@@ -245,6 +247,440 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0 2px}
 
 
 <script>
+// Lingue: _t("testo italiano") e _t`modello ${x}` traducono usando il testo italiano come chiave.
+// Dizionari in js_001_lingua_*.js (I18N.en = {...}). Chiave dei modelli: i ${} diventano {0}, {1}, ...
+// Senza traduzione resta l'italiano. Il cambio lingua salva la partita e ricarica la pagina.
+const GAME_NAME = "Urbanika";                 // sostituito da build.js (nome in un solo punto)
+const LANGS = { it: "Italiano", en: "English" };
+const I18N = { it: {} };
+const LANG = (() => {
+  let l = null; try { l = localStorage.getItem("quartieri.lang"); } catch (e) {}
+  if (!LANGS[l]) l = (navigator.language || "en").slice(0, 2).toLowerCase();
+  return LANGS[l] ? l : "en";
+})();
+function _t(s, ...v){
+  const D = I18N[LANG] || {};
+  if (Array.isArray(s) && s.raw){
+    const k = s.reduce((a, q, i) => i ? a + "{" + (i - 1) + "}" + q : q, "");
+    return (D[k] ?? k).replace(/\{(\d+)\}/g, (m, i) => v[i]);
+  }
+  return D[s] ?? s;
+}
+function setLang(l){
+  try { localStorage.setItem("quartieri.lang", l); } catch (e) {}
+  try { if (typeof save === "function" && typeof S !== "undefined" && S) save(); } catch (e) {}
+  location.reload();
+}
+function langSelect(){ return `<select class="ng-in lang-sel" aria-label="Language">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === LANG ? " selected" : ""}>${n}</option>`).join("")}</select>`; }
+document.addEventListener("change", e => { if (e.target.classList?.contains("lang-sel")) setLang(e.target.value); });
+// testo statico di body.html: elementi interi (innerHTML) o singoli nodi di testo, più title/aria-label/placeholder
+function translateDOM(root){
+  const D = I18N[LANG]; if (!D) return;
+  const norm = s => s.replace(/\s+/g, " ").trim();
+  (function walk(el){
+    for (const a of ["title", "aria-label", "placeholder"]) { const v = el.getAttribute?.(a); if (v && D[v]) el.setAttribute(a, D[v]); }
+    const h = norm(el.innerHTML || "");
+    if (el.children.length && D[h]) { el.innerHTML = D[h]; return; }
+    for (const c of [...el.childNodes]) {
+      if (c.nodeType === 3) { const t = norm(c.nodeValue); if (D[t]) c.nodeValue = c.nodeValue.replace(c.nodeValue.trim(), D[t]); }
+      else if (c.nodeType === 1 && !/^(SCRIPT|STYLE)$/.test(c.tagName)) walk(c);
+    }
+  })(root);
+}
+document.documentElement.lang = LANG;
+document.title = GAME_NAME;
+
+// Dizionario inglese: chiave = testo italiano (vedi js_000_lingua.js). Generato e poi mantenuto a mano.
+I18N.en = {
+"Lingua": "Language",
+"Consiglio": "Tip",
+"mappa": "map",
+"COSTRUISCI LA CITTÀ": "BUILD THE CITY",
+"Categorie di attrezzi": "Tool categories",
+"Gen": "Jan",
+"Feb": "Feb",
+"Mar": "Mar",
+"Apr": "Apr",
+"Mag": "May",
+"Giu": "Jun",
+"Lug": "Jul",
+"Ago": "Aug",
+"Set": "Sep",
+"Ott": "Oct",
+"Nov": "Nov",
+"Dic": "Dec",
+"Facile": "Easy",
+"Normale": "Normal",
+"Difficile": "Hard",
+"Esplora": "Explore",
+"Strada": "Road",
+"Residenze": "Residential",
+"Negozi": "Shops",
+"Industria": "Industry",
+"Parco": "Park",
+"Centrale": "Power plant",
+"Polizia": "Police",
+"Pompieri": "Fire dept.",
+"Ospedale": "Hospital",
+"Scuola": "School",
+"Demolisci": "Demolish",
+"Le casse sono in rosso: alza le tasse o riduci le spese.": "The treasury is in the red: raise taxes or cut spending.",
+"Debito: {0} di interessi questo mese.": "Debt: {0} in interest this month.",
+"Strade intasate: la crescita rallenta. Aggiungi strade parallele.": "Congested roads: growth slows down. Add parallel roads.",
+"Primi 100 abitanti: è nato un villaggio.": "First 100 residents: a village is born.",
+"500 abitanti: ora sei un paese.": "500 residents: now you're a town.",
+"2.000 abitanti: benvenuti in città.": "2,000 residents: welcome to the city.",
+"5.000 abitanti: una città vera.": "5,000 residents: a real city.",
+"12.000 abitanti: è una metropoli in miniatura.": "12,000 residents: a miniature metropolis.",
+"Fondi insufficienti: servono {0}.": "Not enough funds: you need {0}.",
+"Bilancio in rosso: alza un po' le tasse o demolisci strade inutili.": "Budget in the red: raise taxes a little or demolish useless roads.",
+"Traccia una strada: scegli Strada e trascina sulla mappa.": "Lay a road: pick Road and drag on the map.",
+"Disegna una zona Residenze accanto alla strada (entro 3 caselle).": "Draw a Residential zone next to the road (within 3 tiles).",
+"Senza corrente non cresce nulla: costruisci una Centrale che tocchi strade o lotti.": "Without power nothing grows: build a Power plant touching roads or lots.",
+"La centrale è al limite (500 lotti): costruiscine un'altra.": "The power plant is at its limit (500 lots): build another one.",
+"{0} lotti sono troppo lontani dalle strade.": "{0} lots are too far from roads.",
+"{0} lotti senza corrente: collegali alla rete con strade o altri lotti.": "{0} lots without power: connect them to the grid with roads or other lots.",
+"Gli abitanti cercano lavoro: aggiungi zone Industria.": "Residents are looking for jobs: add Industry zones.",
+"La gente vuole fare acquisti: aggiungi zone Negozi.": "People want to shop: add Shops zones.",
+"Le aziende cercano lavoratori: aggiungi zone Residenze.": "Businesses are looking for workers: add Residential zones.",
+"Le case grandi nascono vicino ai parchi e lontano dalle fabbriche.": "Large houses grow near parks and far from factories.",
+"Tasse basse: la città cresce in fretta ma le casse si svuotano.": "Low taxes: the city grows fast but the treasury drains.",
+"La città cresce. Tieni d'occhio la domanda R · N · I in alto.": "The city is growing. Keep an eye on the R · C · I demand at the top.",
+"{0} · Anno {1}": "{0} · Year {1}",
+"Ultimo mese chiuso: {0}. Tra parentesi la stima per il mese in corso.": "Last closed month: {0}. Current month estimate in brackets.",
+"Il primo mese non è ancora chiuso: questa è la stima.": "The first month hasn't closed yet: this is the estimate.",
+"Tasse incassate": "Taxes collected",
+"Strade · {0} caselle": "Roads · {0} tiles",
+"Centrali · {0}": "Power plants · {0}",
+"Parchi · {0}": "Parks · {0}",
+"Servizi cittadini": "City services",
+"<span class=\"sum\">Saldo mensile</span><span class=\"sum {0}\">{1} <span style=\"color:var(--muted)\">({2})</span></span>": "<span class=\"sum\">Monthly balance</span><span class=\"sum {0}\">{1} <span style=\"color:var(--muted)\">({2})</span></span>",
+"<span>Corrente usata</span><span>{0} / {1}</span>": "<span>Power used</span><span>{0} / {1}</span>",
+"<span>Posti di lavoro</span><span>{0}</span>": "<span>Jobs</span><span>{0}</span>",
+"Prato": "Grass",
+"Acqua": "Water",
+"Bosco": "Forest",
+"Centrale elettrica": "Power plant",
+"Lotto libero": "Empty lot",
+"Villette": "Cottages",
+"Palazzine": "Low-rise flats",
+"Condomini": "Apartment blocks",
+"Botteghe": "Small shops",
+"Uffici": "Offices",
+"Torre commerciale": "Commercial tower",
+"Officine": "Workshops",
+"Capannoni": "Warehouses",
+"Stabilimento": "Factory",
+"<span>Abitanti</span><span>{0}</span>": "<span>Residents</span><span>{0}</span>",
+"<span>Strada</span>{0}": "<span>Road</span>{0}",
+"troppo lontana": "too far",
+"<span>Corrente</span>{0}": "<span>Power</span>{0}",
+"<span>Domanda</span><span>{0}</span>": "<span>Demand</span><span>{0}</span>",
+"<span>Capacità</span><span>{0} lotti</span>": "<span>Capacity</span><span>{0} lots</span>",
+"<span>Rete totale</span><span>{0} / {1}</span>": "<span>Total grid</span><span>{0} / {1}</span>",
+"<span>Costo mensile</span><span>€ 60</span>": "<span>Monthly cost</span><span>€ 60</span>",
+"porta la rete": "carries the grid",
+"non collegata": "not connected",
+"<span>Costo mensile</span><span>€ 0,50</span>": "<span>Monthly cost</span><span>€ 0.50</span>",
+"<span>Inquinamento</span><span>{0}</span>": "<span>Pollution</span><span>{0}</span>",
+"<span>Valore del suolo</span><span>{0}</span>": "<span>Land value</span><span>{0}</span>",
+"molto basso": "very low",
+"Roccia": "Rock",
+"Sabbia": "Sand",
+"Costa": "Coast",
+"Mare lungo un lato, con spiagge.": "Sea along one side, with beaches.",
+"Pianura": "Plain",
+"Terreno aperto e facile da costruire.": "Open land, easy to build on.",
+"Montagna": "Mountain",
+"Rilievi rocciosi: poca terra piana.": "Rocky terrain: little flat land.",
+"Deserto": "Desert",
+"Sabbia, pochi alberi e qualche oasi.": "Sand, few trees and a few oases.",
+"Fiume e laghi": "River and lakes",
+"Un fiume e un lago nella valle.": "A river and a lake in the valley.",
+"Quasi rilassato: fondi alti, costi bassi, tasse tollerate.": "Almost relaxed: high funds, low costs, tolerant taxpayers.",
+"L'equilibrio di base del gioco.": "The game's standard balance.",
+"Fondi scarsi, costi alti, domanda esigente, tasse molto sensibili, crescita lenta, più avversità.": "Scarce funds, high costs, picky demand, very tax-sensitive citizens, slow growth, more disasters.",
+"<div class=\"card\" role=\"dialog\" aria-labelledby=\"ngTitle\">\n    <h2 id=\"ngTitle\">Nuova partita</h2>\n    <label class=\"ng-l\" for=\"ngName\">Nome della città</label>\n    <input id=\"ngName\" class=\"ng-in\" maxlength=\"24\" autocomplete=\"off\" placeholder=\"Es. Valfiorita\">\n    <div class=\"ng-l\">Scenario</div><div class=\"ng-opts\" id=\"ngSc\"></div><p class=\"ng-d\" id=\"ngScD\"></p>\n    <div class=\"ng-l\">Difficoltà</div><div class=\"ng-opts ng-3\" id=\"ngDf\"></div><p class=\"ng-d\" id=\"ngDfD\"></p>\n    <div class=\"confirm\" id=\"ngWarn\" hidden><p>La città attuale verrà cancellata.</p></div>\n    <div class=\"row-actions\" style=\"margin-top:12px\"><button class=\"btn\" id=\"ngCancel\">Annulla</button><button class=\"btn primary\" id=\"ngStart\" disabled>Fonda la città</button></div>\n  </div>": "<div class=\"card\" role=\"dialog\" aria-labelledby=\"ngTitle\">\n    <h2 id=\"ngTitle\">New game</h2>\n    <label class=\"ng-l\" for=\"ngName\">City name</label>\n    <input id=\"ngName\" class=\"ng-in\" maxlength=\"24\" autocomplete=\"off\" placeholder=\"E.g. Valfiorita\">\n    <div class=\"ng-l\">Scenario</div><div class=\"ng-opts\" id=\"ngSc\"></div><p class=\"ng-d\" id=\"ngScD\"></p>\n    <div class=\"ng-l\">Difficulty</div><div class=\"ng-opts ng-3\" id=\"ngDf\"></div><p class=\"ng-d\" id=\"ngDfD\"></p>\n    <div class=\"confirm\" id=\"ngWarn\" hidden><p>The current city will be deleted.</p></div>\n    <div class=\"row-actions\" style=\"margin-top:12px\"><button class=\"btn\" id=\"ngCancel\">Cancel</button><button class=\"btn primary\" id=\"ngStart\" disabled>Found the city</button></div>\n  </div>",
+"{0} Fondi iniziali: {1}.": "{0} Starting funds: {1}.",
+"Benvenuto a {0}.": "Welcome to {0}.",
+"Sbloccato: Ospedale.": "Unlocked: Hospital.",
+"Sbloccata: Scuola.": "Unlocked: School.",
+"Centrali elettriche potenziate: +50% di energia.": "Power plants upgraded: +50% energy.",
+"Città vera: +10% di entrate fiscali.": "A real city: +10% tax revenue.",
+"Crisi economica: consumi e imprese in calo.": "Economic crisis: spending and businesses are down.",
+"Boom economico: la domanda è in crescita.": "Economic boom: demand is rising.",
+"{0}: si sblocca a {1} abitanti.": "{0}: unlocks at {1} residents.",
+"Amministrazione controllata: tasse {0}%, spese ridotte, costruzione bloccata fino a {1}.": "Receivership: taxes {0}%, reduced spending, construction blocked until {1}.",
+"Amministrazione controllata: {0} è bloccato finché i fondi non tornano sopra {1}.": "Receivership: {0} is blocked until funds go back above {1}.",
+"Fondi sotto {0}: subentra un commissario. Tasse al {1}%, spese ridotte, costruzione bloccata.": "Funds below {0}: a commissioner takes over. Taxes at {1}%, reduced spending, construction blocked.",
+"Debito ripianato: il commissario lascia la città e il controllo torna a te.": "Debt paid off: the commissioner leaves and control returns to you.",
+"costruire o demolire": "building or demolishing",
+"<span class=\"no\">Amministrazione controllata</span><span class=\"no\">tasse {0}%, fino a {1}</span>": "<span class=\"no\">Receivership</span><span class=\"no\">taxes {0}%, until {1}</span>",
+"il cambio delle tasse": "changing taxes",
+"Banca": "Bank",
+"Banca costruita: negozi e industrie vicini rendono di più.": "Bank built: nearby shops and industries earn more.",
+"Banca: serve una strada vicina e la corrente per funzionare.": "Bank: needs a nearby road and power to operate.",
+"Molti negozi e industrie: una Banca vicina ne aumenta le entrate (tasto B).": "Many shops and industries: a nearby Bank boosts their income (key B).",
+"Poche attività sono coperte dalle banche: costruiscine un'altra dove negozi e industrie sono più fitti.": "Few businesses are covered by banks: build another where shops and industries are densest.",
+"<span>Banche · {0}</span><span>{1} ({2}/mese)</span>": "<span>Banks · {0}</span><span>{1} ({2}/month)</span>",
+"% entrate attività": "% business income",
+"nessuna attiva": "none active",
+"<span>Prestito bancario</span><span class=\"no\">{0} rate da {1}</span>": "<span>Bank loan</span><span class=\"no\">{0} installments of {1}</span>",
+"<span>Prestito bancario</span><span><button class=\"btn\" id=\"loanBtn\">Ottieni {0}</button> <small>{1} rate da {2}</small></span>": "<span>Bank loan</span><span><button class=\"btn\" id=\"loanBtn\">Get {0}</button> <small>{1} installments of {2}</small></span>",
+"Prestito di {0}: {1} rate mensili da {2}.": "Loan of {0}: {1} monthly installments of {2}.",
+"<span>Raggio</span><span>{0} caselle</span><span>Strada</span>{1}<span>Corrente</span>{2}<span>Effetto</span><span>fino a +{3}% entrate e più crescita a negozi/industrie</span><span>Costo mensile</span><span>{4}</span>": "<span>Radius</span><span>{0} tiles</span><span>Road</span>{1}<span>Power</span>{2}<span>Effect</span><span>up to +{3}% income and more growth for shops/industries</span><span>Monthly cost</span><span>{4}</span>",
+"<span>Copertura bancaria</span><span>{0}%</span>": "<span>Bank coverage</span><span>{0}%</span>",
+"Prestito bancario estinto.": "Bank loan paid off.",
+"Banca (b)": "Bank (b)",
+"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 9l9-5 9 5z\" fill=\"#e8c547\"/><path d=\"M5 11v7M10 11v7M14 11v7M19 11v7\" stroke=\"#e8e2d2\" stroke-width=\"2\"/><rect x=\"3\" y=\"19\" width=\"18\" height=\"2\" fill=\"#e8e2d2\"/></svg><b>Banca</b><small>€ {0}</small>": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 9l9-5 9 5z\" fill=\"#e8c547\"/><path d=\"M5 11v7M10 11v7M14 11v7M19 11v7\" stroke=\"#e8e2d2\" stroke-width=\"2\"/><rect x=\"3\" y=\"19\" width=\"18\" height=\"2\" fill=\"#e8e2d2\"/></svg><b>Bank</b><small>€ {0}</small>",
+"Hotel: si sblocca a {0} abitanti.": "Hotel: unlocks at {0} residents.",
+"Hotel aperto: porta turisti, lavoro e clienti ai negozi vicini.": "Hotel open: brings tourists, jobs and customers to nearby shops.",
+"Hotel: serve una strada vicina e la corrente per funzionare.": "Hotel: needs a nearby road and power to operate.",
+"La città ha parchi e acqua: un Hotel vicino a strada e corrente porta turisti e lavoro (tasto H).": "The city has parks and water: a Hotel near a road and power brings tourists and jobs (key H).",
+"Un Hotel è inattivo: serve una strada vicina e la corrente.": "A Hotel is inactive: it needs a nearby road and power.",
+"<span>Turismo · {0} hotel</span><span>{1} ({2}/mese)</span>": "<span>Tourism · {0} hotel</span><span>{1} ({2}/month)</span>",
+" posti di lavoro": " jobs",
+"nessun hotel attivo": "no active hotel",
+"<span>Strada</span>{0}<span>Corrente</span>{1}": "<span>Road</span>{0}<span>Power</span>{1}",
+"<span>Attrattività</span><span>{0}{1}</span><span>Hotel vicini</span><span>{2}{3}</span><span>Turismo</span><span>{4}/mese</span>": "<span>Appeal</span><span>{0}{1}</span><span>Nearby hotels</span><span>{2}{3}</span><span>Tourism</span><span>{4}/month</span>",
+"<span>Effetto</span><span>{0}+ posti di lavoro e più clienti ai negozi entro {1} caselle</span><span>Costo mensile</span><span>{2}</span>": "<span>Effect</span><span>{0}+ jobs and more customers for shops within {1} tiles</span><span>Monthly cost</span><span>{2}</span>",
+"<span>Clienti turisti</span><span>{0}</span>": "<span>Tourist customers</span><span>{0}</span>",
+"Fattoria": "Farm",
+"Fattorie nel deserto: rendono solo con acqua vicina (entro 4 caselle).": "Farms in the desert: they only yield with water nearby (within 4 tiles).",
+"Campi coltivati: producono cibo per la città se c'è una strada vicina.": "Farmland: produces food for the city if there's a road nearby.",
+"Cibo insufficiente: si importa a caro prezzo. Aggiungi Fattorie vicino a strade e acqua (tasto F).": "Not enough food: importing it at a high price. Add Farms near roads and water (key F).",
+"La città ha fame: traccia dei campi con le Fattorie (tasto F) per produrre cibo.": "The city is hungry: lay out fields with Farms (key F) to produce food.",
+"<span>Agricoltura · {0} lotti</span><span>+{1}/mese, {2} posti; cibo {3}/{4}{5}</span>": "<span>Agriculture · {0} lots</span><span>+{1}/month, {2} jobs; food {3}/{4}{5}</span>",
+", import ": ", imports ",
+"<span>Resa</span><span>{0}%{1}</span><span>Strada</span>{2}<span>Acqua</span>{3}<span>Cibo città</span><span>{4} / {5}</span>": "<span>Yield</span><span>{0}%{1}</span><span>Road</span>{2}<span>Water</span>{3}<span>City food</span><span>{4} / {5}</span>",
+"troppo lontana: resa ridotta": "too far: reduced yield",
+"irrigazione ok (entro 4 caselle)": "irrigation ok (within 4 tiles)",
+"nessuna acqua entro 4 caselle: resa bassissima": "no water within 4 tiles: very low yield",
+"vicina: resa +10%": "nearby: yield +10%",
+"non vicina (entro 4 caselle): niente bonus": "not nearby (within 4 tiles): no bonus",
+"Fattoria (f)": "Farm (f)",
+"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" fill=\"#8a6a3e\"/><path d=\"M6 4v16M10 4v16M14 4v16M18 4v16\" stroke=\"#d8c35a\" stroke-width=\"2\"/></svg><b>Fattoria</b><small>€ {0}/lotto</small>": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" fill=\"#8a6a3e\"/><path d=\"M6 4v16M10 4v16M14 4v16M18 4v16\" stroke=\"#d8c35a\" stroke-width=\"2\"/></svg><b>Farm</b><small>€ {0}/lot</small>",
+"Università": "University",
+"L'università richiede un'area libera piana di 2x2 caselle.": "The university needs a free, flat 2x2 area.",
+"Università: sblocco a {0} abitanti.": "University: unlocks at {0} residents.",
+"Università: ne puoi costruire una ogni {0} abitanti ({1}/{2} costruite).": "University: you can build one every {0} residents ({1}/{2} built).",
+"Università aperta: più istruzione, lavoro qualificato e clienti ai negozi.": "University open: more education, skilled jobs and customers for shops.",
+"Università: serve una strada vicina e la corrente per funzionare.": "University: needs a nearby road and power to operate.",
+"Hai abbastanza abitanti: un'Università migliora l'istruzione e attira lavoro qualificato (tasto U).": "You have enough residents: a University improves education and attracts skilled jobs (key U).",
+"Un'Università è inattiva: serve una strada vicina e la corrente.": "A University is inactive: it needs a nearby road and power.",
+"<span>Università · {0}/{1}</span><span>{2} ({3}/mese)</span>": "<span>Universities · {0}/{1}</span><span>{2} ({3}/month)</span>",
+" posti qualificati": " skilled jobs",
+"<span>Costruite</span><span>{0} su {1} consentite</span><span>Effetto</span><span>istruzione +{2}, {3} posti qualificati, più negozi, valore del suolo e turismo entro {4} caselle</span><span>Costo mensile</span><span>{5}</span>": "<span>Built</span><span>{0} of {1} allowed</span><span>Effect</span><span>education +{2}, {3} skilled jobs, more shops, land value and tourism within {4} tiles</span><span>Monthly cost</span><span>{5}</span>",
+"<span>Vicino all'università</span><span>{0}%</span>": "<span>Near the university</span><span>{0}%</span>",
+" ab.": " res.",
+"Università (u): 2x2 caselle, una ogni {0} abitanti. Costruite {1}/{2}": "University (u): 2x2 tiles, one every {0} residents. Built {1}/{2}",
+" (sblocco a 50.000 abitanti)": " (unlocks at 50,000 residents)",
+"Università (u)": "University (u)",
+"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 9l10-6 10 6z\" fill=\"#7a5cc0\"/><path d=\"M5 11v7M9 11v7M15 11v7M19 11v7\" stroke=\"#e9e2cf\" stroke-width=\"2\"/><rect x=\"3\" y=\"19\" width=\"18\" height=\"2\" fill=\"#c9c2ae\"/></svg><b>Università</b><small>€ {0}</small>": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 9l10-6 10 6z\" fill=\"#7a5cc0\"/><path d=\"M5 11v7M9 11v7M15 11v7M19 11v7\" stroke=\"#e9e2cf\" stroke-width=\"2\"/><rect x=\"3\" y=\"19\" width=\"18\" height=\"2\" fill=\"#c9c2ae\"/></svg><b>University</b><small>€ {0}</small>",
+"Mercato rionale": "Neighbourhood market",
+"Centro commerciale": "Shopping mall",
+"Magazzino logistico": "Logistics warehouse",
+"Uffici direzionali": "Business offices",
+"corrente: +40%": "power: +40%",
+"senza corrente: bancarelle": "no power: market stalls",
+", prodotti agricoli +30%": ", farm produce +30%",
+"richiama clienti entro ": "draws customers within ",
+"porto/ferrovia vicini +": "port/railway nearby +",
+"nessun porto/ferrovia": "no port/railway",
+"{0} banche, {1} hotel vicini": "{0} banks, {1} hotels nearby",
+"Mercato aperto: negozi e case vicini ne approfittano.": "Market open: nearby shops and homes benefit.",
+"Centro commerciale aperto: forte richiamo, ma attenzione al traffico.": "Shopping mall open: strong draw, but watch the traffic.",
+"Magazzino logistico attivo: industrie, porto e ferrovia vicini rendono di più.": "Logistics warehouse active: nearby industries, port and railway earn more.",
+"Uffici direzionali attivi: posti qualificati e bonus a banche e hotel.": "Business offices active: skilled jobs and a bonus for banks and hotels.",
+"{0}: serve una strada vicina{1} per funzionare.": "{0}: needs a nearby road{1} to operate.",
+" e la corrente": " and power",
+"{0} inattivo: serve una strada vicina{1}.": "{0} inactive: needs a nearby road{1}.",
+"Un Mercato rionale (tasto M) è economico: più clienti ai negozi e case più ambite.": "A Neighbourhood market (key M) is cheap: more customers for shops and more desirable homes.",
+"Centro commerciale sbloccato (tasto K): forte richiamo per i negozi, ma porta traffico.": "Shopping mall unlocked (key K): strong draw for shops, but brings traffic.",
+"Un Magazzino logistico (tasto L) aiuta industrie, porto e ferrovia.": "A Logistics warehouse (key L) helps industries, port and railway.",
+"Uffici direzionali sbloccati (tasto O): lavoro qualificato e bonus a banche e hotel.": "Business offices unlocked (key O): skilled jobs and a bonus for banks and hotels.",
+"<span>Economia · {0}</span><span>+{1}/mese, {2} posti; negozi {3}%, industrie {4}%, case {5}% serviti ({6}/mese)</span>": "<span>Economy · {0}</span><span>+{1}/month, {2} jobs; shops {3}%, industries {4}%, homes {5}% served ({6}/month)</span>",
+"collegata: resa +40%": "connected: yield +40%",
+"non necessaria": "not needed",
+"<span>Vicini uguali</span><span>{0}{1}</span><span>Effetto</span><span>{2}</span>{3}<span>Posti di lavoro</span><span>{4}</span>": "<span>Same-type neighbours</span><span>{0}{1}</span><span>Effect</span><span>{2}</span>{3}<span>Jobs</span><span>{4}</span>",
+"<span>Entrate proprie</span><span>{0}/mese</span>": "<span>Own income</span><span>{0}/month</span>",
+"<span>Raggio</span><span>{0} caselle</span><span>Costo mensile</span><span>{1}</span>": "<span>Radius</span><span>{0} tiles</span><span>Monthly cost</span><span>{1}</span>",
+"<span>Servizi economici</span><span>{0}{1}</span>": "<span>Economic services</span><span>{0}{1}</span>",
+" (mercato, centro comm.)": " (market, mall)",
+" (mercato, uffici)": " (market, offices)",
+"Biblioteca": "Library",
+"istruzione e valore del suolo, serve tutti i quartieri": "education and land value, serves every neighbourhood",
+"Museo": "Museum",
+"turismo, valore del suolo e clienti a hotel e negozi vicini": "tourism, land value and customers for nearby hotels and shops",
+"Teatro": "Theatre",
+"intrattenimento, turismo e valore alto del suolo": "entertainment, tourism and high land value",
+"{0} aperto: {1}.": "{0} open: {1}.",
+"{0}: serve una strada vicina e la corrente per funzionare.": "{0}: needs a nearby road and power to operate.",
+"I cittadini chiedono cultura: una Biblioteca vicino alle case alza istruzione e valore del suolo (tasto L).": "Citizens want culture: a Library near homes raises education and land value (key L).",
+"La città è grande: un Teatro porta svago, visitatori e valore alto in zona (tasto T).": "The city is big: a Theatre brings entertainment, visitors and high value to the area (key T).",
+"Un Museo attira visitatori e fa salire il valore dei quartieri vicini (tasto M).": "A Museum attracts visitors and raises the value of nearby neighbourhoods (key M).",
+"Poca cultura: la Biblioteca, il Teatro o il Museo non coprono abbastanza case, ampliane la zona.": "Little culture: the Library, Theatre or Museum don't cover enough homes, extend their reach.",
+"<span>Cultura</span><span class=\"{0}\">{1} / 100 · {2} ({3}/mese)</span>": "<span>Culture</span><span class=\"{0}\">{1} / 100 · {2} ({3}/month)</span>",
+"nessun edificio": "no buildings",
+"<span>Effetto</span><span>{0} entro {1} caselle</span><span>Cultura città</span><span>{2} / 100</span><span>Costo mensile</span><span>{3}</span>": "<span>Effect</span><span>{0} within {1} tiles</span><span>City culture</span><span>{2} / 100</span><span>Monthly cost</span><span>{3}</span>",
+"<span>Cultura vicina</span><span>{0}%</span>": "<span>Nearby culture</span><span>{0}%</span>",
+" (sblocco a {0} abitanti)": " (unlocks at {0} residents)",
+"Commissariato": "Police station",
+"Caserma dei pompieri": "Fire station",
+"{0} costruito.": "{0} built.",
+"Cresce la criminalità: costruisci un Commissariato vicino alle case.": "Crime is rising: build a Police station near homes.",
+"Gli uffici e i negozi vogliono cittadini istruiti: costruisci una Scuola.": "Offices and shops want educated citizens: build a School.",
+"Un incendio sarebbe un disastro: costruisci una Caserma dei pompieri.": "A fire would be a disaster: build a Fire station.",
+"La salute pubblica cala: costruisci un Ospedale.": "Public health is declining: build a Hospital.",
+"Criminalità alta: serve un altro Commissariato o più copertura.": "High crime: you need another Police station or more coverage.",
+"Pochi abitanti sono coperti dall'ospedale: ampliane la zona.": "Few residents are covered by the hospital: extend its reach.",
+"Criminalità": "Crime",
+"Salute": "Health",
+"Istruzione": "Education",
+"<span>Raggio</span><span>{0} caselle</span>": "<span>Radius</span><span>{0} tiles</span>",
+"<span>Serve fino a</span><span>{0} abitanti</span>": "<span>Serves up to</span><span>{0} residents</span>",
+"<span>Costo mensile</span><span>{0}</span>": "<span>Monthly cost</span><span>{0}</span>",
+"<span>Polizia</span><span>{0}</span>": "<span>Police</span><span>{0}</span>",
+"<span>Pompieri</span><span>{0}</span>": "<span>Fire</span><span>{0}</span>",
+"<span>Ospedale</span><span>{0}</span>": "<span>Hospital</span><span>{0}</span>",
+"<span>Scuola</span><span>{0}</span>": "<span>School</span><span>{0}</span>",
+"Mappa di copertura (clic per cambiare servizio)": "Coverage map (click to change service)",
+"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\" fill=\"currentColor\"/></svg><b>Copertura</b><small>{0}</small>": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\" fill=\"currentColor\"/></svg><b>Coverage</b><small>{0}</small>",
+" Ricostruzione: {0} (aiuti {1}%).": " Rebuilding: {0} (aid {1}%).",
+"Incendio! Un lotto in fiamme.": "Fire! A lot is in flames.",
+"Incendio spento ({0}).": "Fire put out ({0}).",
+"danni limitati": "limited damage",
+"lotto perso": "lot lost",
+"Un lotto è bruciato.": "A lot burned down.",
+"Alluvione! {0} caselle allagate, {1} edifici danneggiati.": "Flood! {0} tiles flooded, {1} buildings damaged.",
+"L'acqua ha danneggiato un altro edificio.": "Water damaged another building.",
+"Terremoto! {0} edifici colpiti, {1} tratti di strada spezzati.": "Earthquake! {0} buildings hit, {1} road sections broken.",
+"Alluvione: {0} caselle allagate": "Flood: {0} tiles flooded",
+"Terremoto: scosse in corso": "Earthquake: tremors in progress",
+"<span>Eventi del mese</span><span>{0} · {1}{2}</span>": "<span>This month's events</span><span>{0} · {1}{2}</span>",
+" <span style=\"color:var(--muted)\">(scorso: {0} · {1})</span>": " <span style=\"color:var(--muted)\">(last: {0} · {1})</span>",
+"Binari": "Rails",
+"Stazione ferroviaria": "Railway station",
+"Binari del tram": "Tram tracks",
+"Fermata del tram": "Tram stop",
+"Porto": "Port",
+"Aeroporto": "Airport",
+"Ponte ferroviario": "Railway bridge",
+"Passaggio a livello": "Level crossing",
+"Binari con tram": "Rails with tram",
+"Passaggio a livello con tram": "Level crossing with tram",
+"<span>Trasporti</span><span>{0} <span style=\"color:var(--muted)\">({1})</span></span>": "<span>Transport</span><span>{0} <span style=\"color:var(--muted)\">({1})</span></span>",
+"Il porto va costruito su un lotto libero vicino all'acqua.": "The port must be built on an empty lot next to water.",
+"L'aeroporto richiede un'area libera piana di {0}x{1} caselle.": "The airport needs a free, flat {0}x{1} area.",
+"Aeroporto: si sblocca a {0} abitanti.": "Airport: unlocks at {0} residents.",
+"Stazione costruita: serve una seconda stazione collegata dai binari e una strada vicina.": "Station built: it needs a second station connected by rails and a nearby road.",
+"Fermata costruita: ne servono almeno due collegate dal tram.": "Stop built: you need at least two connected by tram tracks.",
+"Porto costruito: più merci per industria e commercio.": "Port built: more goods for industry and commerce.",
+"Porto: serve una strada vicina e la corrente per funzionare.": "Port: needs a nearby road and power to operate.",
+"Aeroporto aperto: turismo e lavoro, ma attenzione al rumore.": "Airport open: tourism and jobs, but watch the noise.",
+"Aeroporto: serve una strada vicina e la corrente per funzionare.": "Airport: needs a nearby road and power to operate.",
+"Strade intasate: due Stazioni collegate da Binari, o due Fermate del tram, riducono il traffico.": "Congested roads: two Stations connected by Rails, or two Tram stops, reduce traffic.",
+"Hai il mare: un Porto vicino all'acqua dà impulso a industria e commercio.": "You have the sea: a Port next to the water boosts industry and commerce.",
+"Un Porto vicino all'acqua aumenta il rendimento di industria e negozi.": "A Port next to the water increases industry and shop output.",
+"La città è grande: un Aeroporto porta turismo e lavoro (ma rumore alle case vicine).": "The city is big: an Airport brings tourism and jobs (but noise for nearby homes).",
+"Una sola stazione/fermata non serve: costruiscine una seconda collegata dai binari.": "A single station/stop is useless: build a second one connected by tracks.",
+" · su strada": " · on road",
+"<span>Rete collegata</span>{0}": "<span>Connected network</span>{0}",
+"serve una seconda": "needs a second one",
+"<span>Effetto</span><span>+ rendimento industria/negozi</span>": "<span>Effect</span><span>+ industry/shop output</span>",
+"<span>Effetto</span><span>{0}</span>": "<span>Effect</span><span>{0}</span>",
+"turismo e lavoro": "tourism and jobs",
+"serve più popolazione": "needs more population",
+"<span>Rumore</span><span>case vicine meno ambite</span>": "<span>Noise</span><span>nearby homes less desirable</span>",
+"<span>Trasporto pubblico</span><span>{0}</span>": "<span>Public transport</span><span>{0}</span>",
+"<span>Rumore aeroporto</span><span class=\"no\">{0}</span>": "<span>Airport noise</span><span class=\"no\">{0}</span>",
+"Stazione": "Station",
+"Tram": "Tram",
+"Fermata": "Stop",
+"Binari (trascina; sull'acqua fanno un ponte)": "Rails (drag; over water they make a bridge)",
+"Stazione ferroviaria (su binari o terreno libero)": "Railway station (on rails or free land)",
+"Binari del tram (su strade o terreno libero)": "Tram tracks (on roads or free land)",
+"Fermata del tram (su strada o tram)": "Tram stop (on road or tram)",
+"Porto (solo vicino all'acqua)": "Port (only next to water)",
+"Aeroporto (4x3 caselle, sblocco a 2.000 abitanti)": "Airport (4x3 tiles, unlocks at 2,000 residents)",
+"Città": "City",
+"Servizi": "Services",
+"Economia": "Economy",
+"Cultura": "Culture",
+"Trasporti": "Transport",
+"Spazio di archiviazione del browser pieno o non disponibile: elimina uno slot e riprova.": "Browser storage is full or unavailable: delete a slot and try again.",
+"<div class=\"card\" role=\"dialog\" aria-labelledby=\"slTitle\"><h2 id=\"slTitle\">Salva / Carica</h2><p id=\"slMsg\"></p><div id=\"slRows\"></div><div class=\"row-actions\" style=\"margin-top:14px\"><button class=\"btn primary\" id=\"slClose\">Chiudi</button></div></div>": "<div class=\"card\" role=\"dialog\" aria-labelledby=\"slTitle\"><h2 id=\"slTitle\">Save / Load</h2><p id=\"slMsg\"></p><div id=\"slRows\"></div><div class=\"row-actions\" style=\"margin-top:14px\"><button class=\"btn primary\" id=\"slClose\">Close</button></div></div>",
+"Tre slot manuali; lo slot attivo (evidenziato) si aggiorna da solo ogni mese.": "Three manual slots; the active slot (highlighted) updates itself every month.",
+"<span>Eliminare?</span><button class=\"btn danger\" data-a=\"del!\" data-n=\"{0}\">Elimina</button><button class=\"btn\" data-a=\"no\">Annulla</button>": "<span>Delete?</span><button class=\"btn danger\" data-a=\"del!\" data-n=\"{0}\">Delete</button><button class=\"btn\" data-a=\"no\">Cancel</button>",
+"<span>Sovrascrivere?</span><button class=\"btn danger\" data-a=\"save!\" data-n=\"{0}\">Sovrascrivi</button><button class=\"btn\" data-a=\"no\">Annulla</button>": "<span>Overwrite?</span><button class=\"btn danger\" data-a=\"save!\" data-n=\"{0}\">Overwrite</button><button class=\"btn\" data-a=\"no\">Cancel</button>",
+"<span>Caricare? Il progresso non salvato va perso.</span><button class=\"btn primary\" data-a=\"load!\" data-n=\"{0}\">Carica</button><button class=\"btn\" data-a=\"no\">Annulla</button>": "<span>Load? Unsaved progress will be lost.</span><button class=\"btn primary\" data-a=\"load!\" data-n=\"{0}\">Load</button><button class=\"btn\" data-a=\"no\">Cancel</button>",
+"<button class=\"btn\" data-a=\"{0}\" data-n=\"{1}\">Salva qui</button>": "<button class=\"btn\" data-a=\"{0}\" data-n=\"{1}\">Save here</button>",
+"<button class=\"btn\" data-a=\"ld\" data-n=\"{0}\">Carica</button><button class=\"btn\" data-a=\"del\" data-n=\"{1}\">Elimina</button>": "<button class=\"btn\" data-a=\"ld\" data-n=\"{0}\">Load</button><button class=\"btn\" data-a=\"del\" data-n=\"{1}\">Delete</button>",
+"Salvato nello slot {0}.": "Saved in slot {0}.",
+"Slot {0} eliminato.": "Slot {0} deleted.",
+"Caricato: {0}.": "Loaded: {0}.",
+"Salvataggio non leggibile.": "Save file unreadable.",
+"Salva": "Save",
+"Salva / Carica": "Save / Load",
+"1/7 · Scegli lo strumento <b>Strada</b> nel vassoio in basso.": "1/7 · Pick the <b>Road</b> tool in the tray at the bottom.",
+"2/7 · Trascina sulla mappa (dito o mouse) per tracciare una <b>strada</b> di qualche casella.": "2/7 · Drag on the map (finger or mouse) to lay a <b>road</b> a few tiles long.",
+"3/7 · Scegli <b>Residenze</b> e disegna una zona accanto alla strada (entro 3 caselle).": "3/7 · Pick <b>Residential</b> and draw a zone next to the road (within 3 tiles).",
+"4/7 · Scegli <b>Industria</b> e disegna una zona vicino alla strada: serve lavoro.": "4/7 · Pick <b>Industry</b> and draw a zone near the road: people need jobs.",
+"5/7 · Posa una <b>Centrale</b> che tocchi strada o zone: porta la corrente.": "5/7 · Place a <b>Power plant</b> touching the road or zones: it brings power.",
+"6/7 · Osserva le barre di <b>domanda</b> R, N, I in alto: dicono cosa serve alla città. Attendi i primi abitanti.": "6/7 · Watch the <b>demand</b> bars R, C, I at the top: they tell you what the city needs. Wait for the first residents.",
+"7/7 · Apri il <b>Bilancio</b> per vedere entrate, spese e regolare le tasse.": "7/7 · Open the <b>Budget</b> to see income, expenses and adjust taxes.",
+"<div id=\"tutTxt\"></div><div class=\"tutAct\"><button class=\"btn\" id=\"tutNext\" hidden>Avanti</button><button class=\"btn\" id=\"tutSkip\">Salta</button></div>": "<div id=\"tutTxt\"></div><div class=\"tutAct\"><button class=\"btn\" id=\"tutNext\" hidden>Next</button><button class=\"btn\" id=\"tutSkip\">Skip</button></div>",
+"Tutorial completato: buon lavoro!": "Tutorial complete: well done!",
+"Rivedi il tutorial": "Replay the tutorial",
+"Per questo consiglio non c'è un punto preciso sulla mappa.": "There's no specific spot on the map for this tip.",
+"Muto": "Mute",
+"Basso": "Low",
+"Medio": "Medium",
+"Alto": "High",
+"Audio: {0} (clic per cambiare)": "Audio: {0} (click to change)",
+"Disegna strade, zone e servizi: dal villaggio alla metropoli.": "Draw roads, zones and services: from village to metropolis.",
+"Un piccolo city-builder: ogni quartiere comincia da una strada.": "A small city-builder: every neighbourhood starts with a road.",
+"Una {0} è inattiva: serve una strada vicina e la corrente.": "A {0} is inactive: it needs a nearby road and power.",
+"Un {0} è inattivo: serve una strada vicina e la corrente.": "A {0} is inactive: it needs a nearby road and power.",
+"Incendio in corso: {0} lotti": "Fire in progress: {0} lots",
+"Incendio in corso: 1 lotto": "Fire in progress: 1 lot",
+"Mappa della città": "City map",
+"Stato della città": "City status",
+"Fondi": "Funds",
+"Abitanti": "Residents",
+"Domanda: residenze, negozi, industria": "Demand: residential, commercial, industrial",
+"Domanda di zone": "Zone demand",
+"N": "C",
+"Velocità": "Speed",
+"Pausa (spazio)": "Pause (space)",
+"Veloce": "Fast",
+"Velocissima": "Very fast",
+"Bilancio": "Budget",
+"Attrezzi": "Tools",
+"Lotto": "Lot",
+"Chiudi": "Close",
+"Fonda la tua città": "Found your city",
+"Hai una mappa vuota e dei fondi di partenza che dipendono dallo scenario e dalla difficoltà scelti (Facile, Normale o Difficile). Gli abitanti arrivano se trovano case, lavoro, strade e corrente.": "You start with an empty map and funds that depend on the scenario and difficulty you chose (Easy, Normal or Hard). Residents move in when they find homes, jobs, roads and power.",
+"Traccia una <b>strada</b> trascinando sulla mappa.": "Lay a <b>road</b> by dragging on the map.",
+"Disegna zone <b>residenziali</b> e <b>industriali</b> entro 3 caselle dalla strada.": "Draw <b>residential</b> and <b>industrial</b> zones within 3 tiles of the road.",
+"Costruisci una <b>centrale</b> che tocchi la rete: la corrente passa per strade e lotti.": "Build a <b>power plant</b> touching the grid: power flows through roads and lots.",
+"Aggiungi <b>negozi</b> quando la domanda N sale, e <b>parchi</b> per far crescere le case.": "Add <b>shops</b> when C demand rises, and <b>parks</b> to help homes grow.",
+"<b>Mouse:</b> trascina per costruire, tasto destro o rotella premuta per spostarti, rotella per lo zoom. Tasti 1–8 per gli attrezzi, spazio per la pausa.<br> <b>Touch:</b> un dito costruisce, due dita spostano e zoomano. Con “Esplora” un dito sposta la mappa e un tocco mostra le info.": "<b>Mouse:</b> drag to build, right button or pressed wheel to pan, wheel to zoom. Keys 1–8 for tools, space to pause.<br> <b>Touch:</b> one finger builds, two fingers pan and zoom. With “Explore” one finger moves the map and a tap shows info.",
+"Inizia a costruire": "Start building",
+"Bilancio comunale": "City budget",
+"Ultimo mese chiuso": "Last closed month",
+"Aliquota tasse": "Tax rate",
+"0% più domanda": "0% more demand",
+"20% più entrate": "20% more income",
+"Tasse sopra il 9% frenano la crescita di tutte le zone; sotto il 9% la accelerano (in Difficile i cittadini sono molto più sensibili, in Facile più tolleranti). Strade, centrali e parchi costano ogni mese.": "Taxes above 9% slow the growth of all zones; below 9% they speed it up (on Hard citizens are much more sensitive, on Easy more tolerant). Roads, power plants and parks cost money every month.",
+"Nuova città": "New city",
+"Come si gioca": "How to play",
+"La città attuale verrà cancellata e ne nascerà una nuova su una mappa diversa.": "The current city will be deleted and a new one will be founded on a different map.",
+"Annulla": "Cancel",
+"Ricomincia": "Start over",
+"Lingua": "Language"
+};
+
 "use strict";
 // ======================= costanti =======================
 const W = 128, H = 128, N = W * H;
@@ -253,8 +689,8 @@ const isFlat = t => t === T.GRASS || t === T.SAND;   // terreno edificabile libe
 const isZone = t => t >= 4 && t <= 6;
 const POWER_CAP = 500;           // lotti alimentati da una centrale
 const ROAD_REACH = 3;            // distanza massima dalla strada
-const CITY_NAMES = ["Valfiorita","Pontebasso","Roccanova","Borgo Selva","Acquarossa","Castelfiume","Prato Alto","Lucemare"];
-const MONTHS = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"];
+const CITY_NAMES = [_t("Valfiorita"),_t("Pontebasso"),_t("Roccanova"),_t("Borgo Selva"),_t("Acquarossa"),_t("Castelfiume"),_t("Prato Alto"),_t("Lucemare")];
+const MONTHS = [_t("Gen"),_t("Feb"),_t("Mar"),_t("Apr"),_t("Mag"),_t("Giu"),_t("Lug"),_t("Ago"),_t("Set"),_t("Ott"),_t("Nov"),_t("Dic")];
 const POP = [0, 8, 26, 70];      // abitanti per livello residenziale
 const JOB_C = [0, 6, 16, 40];
 const JOB_I = [0, 9, 20, 42];
@@ -263,26 +699,26 @@ const SPEED_MS = [Infinity, 380, 160, 60];
 // Difficoltà: letta anche da altri moduli (DIFF.money fondi iniziali, costMul costi, taxSens sensibilità alle tasse,
 // growthMul crescita, disaster frequenza/gravità avversità, need spostamento della domanda). Copia salvata in S.diff.
 const DIFFS = {
-  facile:   { key:"facile",   label:"Facile",   money:60000, costMul:0.6, taxSens:0.4, growthMul:1.5, disaster:0.4, need:0.15, vol:0.04, interest:0.005, incMul:1.05 },
-  normale:  { key:"normale",  label:"Normale",  money:20000, costMul:1,   taxSens:1,   growthMul:1,   disaster:1,   need:0, vol:0.15, interest:0.015, incMul:1 },
-  difficile:{ key:"difficile",label:"Difficile",money:15000, costMul:1.2, taxSens:1.4, growthMul:0.8, disaster:1.5, need:-0.06, vol:0.2, interest:0.017, incMul:1.15 },
+  facile:   { key:"facile",   label:_t("Facile"),   money:60000, costMul:0.6, taxSens:0.4, growthMul:1.5, disaster:0.4, need:0.15, vol:0.04, interest:0.005, incMul:1.05 },
+  normale:  { key:"normale",  label:_t("Normale"),  money:20000, costMul:1,   taxSens:1,   growthMul:1,   disaster:1,   need:0, vol:0.15, interest:0.015, incMul:1 },
+  difficile:{ key:"difficile",label:_t("Difficile"),money:15000, costMul:1.2, taxSens:1.4, growthMul:0.8, disaster:1.5, need:-0.06, vol:0.2, interest:0.017, incMul:1.15 },
 };
 const DIFF = Object.assign({}, DIFFS.normale);       // difficoltà attiva (aggiornata da applyDiff)
 const applyDiff = s => Object.assign(DIFF, DIFFS.normale, s && s.diff);
 
 const TOOLS = [
-  { id:"explore", label:"Esplora", cost:null, key:"1", icon:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>' },
-  { id:"road", label:"Strada", cost:10, key:"2", icon:'<path d="M8 3L5 21M16 3l3 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M12 4v3M12 10.5v3M12 17v3" stroke="#f2b544" stroke-width="2" stroke-linecap="round"/>' },
-  { id:"R", label:"Residenze", cost:20, key:"3", icon:'<path d="M4 11l8-6 8 6v9H4z" fill="#6cc070"/><rect x="10" y="14" width="4" height="6" fill="#16202a"/>' },
-  { id:"C", label:"Negozi", cost:20, key:"4", icon:'<rect x="4" y="9" width="16" height="11" fill="#5aa0e0"/><path d="M3 9l2-5h14l2 5z" fill="#9cc8f0"/><rect x="7" y="12" width="4" height="4" fill="#16202a"/><rect x="13" y="12" width="4" height="8" fill="#16202a"/>' },
-  { id:"I", label:"Industria", cost:20, key:"5", icon:'<path d="M3 20V11l5 3v-3l5 3v-3l5 3V4h3v16z" fill="#e0a43c"/>' },
-  { id:"park", label:"Parco", cost:50, key:"6", icon:'<circle cx="9" cy="10" r="5" fill="#6cc070"/><circle cx="15.5" cy="12" r="4" fill="#4e9e55"/><path d="M9 14v6M15.5 15v5" stroke="#b7865a" stroke-width="2"/>' },
-  { id:"power", label:"Centrale", cost:2500, key:"7", icon:'<path d="M13 2L5 13h6l-2 9 9-12h-6z" fill="#f2b544"/>' },
-  { id:"police", label:"Polizia", cost:600, key:"9", icon:'<path d="M4 20V10l8-6 8 6v10z" fill="#4f86e8"/><path d="M12 8l1.5 3 3.3.4-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.4z" fill="#fff"/>' },
-  { id:"fire", label:"Pompieri", cost:700, key:"0", icon:'<rect x="3" y="9" width="18" height="11" fill="#e5533d"/><rect x="6" y="12" width="5" height="8" fill="#f4efe6"/><rect x="13" y="12" width="5" height="8" fill="#f4efe6"/><rect x="16" y="3" width="4" height="6" fill="#c9442f"/>' },
-  { id:"hospital", label:"Ospedale", cost:1500, key:"q", icon:'<rect x="4" y="5" width="16" height="15" fill="#f2f4f4"/><path d="M10.5 7.5h3v3h3v3h-3v3h-3v-3h-3v-3h3z" fill="#e5333d"/>' },
-  { id:"school", label:"Scuola", cost:900, key:"e", icon:'<rect x="3" y="10" width="18" height="10" fill="#e8c547"/><path d="M3 10l9-6 9 6z" fill="#c9503c"/><rect x="10" y="14" width="4" height="6" fill="#6b4a2a"/>' },
-  { id:"bulldoze", label:"Demolisci", cost:5, key:"8", icon:'<path d="M4 15h10l3-4h3v8H4z" fill="#ec6a52"/><path d="M6 15V9h6l2 6" stroke="#ec6a52" stroke-width="2" fill="none"/><circle cx="8" cy="20" r="1.6" fill="#eef1e8"/><circle cx="16" cy="20" r="1.6" fill="#eef1e8"/>' },
+  { id:"explore", label:_t("Esplora"), cost:null, key:"1", icon:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>' },
+  { id:"road", label:_t("Strada"), cost:10, key:"2", icon:'<path d="M8 3L5 21M16 3l3 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M12 4v3M12 10.5v3M12 17v3" stroke="#f2b544" stroke-width="2" stroke-linecap="round"/>' },
+  { id:"R", label:_t("Residenze"), cost:20, key:"3", icon:'<path d="M4 11l8-6 8 6v9H4z" fill="#6cc070"/><rect x="10" y="14" width="4" height="6" fill="#16202a"/>' },
+  { id:"C", label:_t("Negozi"), cost:20, key:"4", icon:'<rect x="4" y="9" width="16" height="11" fill="#5aa0e0"/><path d="M3 9l2-5h14l2 5z" fill="#9cc8f0"/><rect x="7" y="12" width="4" height="4" fill="#16202a"/><rect x="13" y="12" width="4" height="8" fill="#16202a"/>' },
+  { id:"I", label:_t("Industria"), cost:20, key:"5", icon:'<path d="M3 20V11l5 3v-3l5 3v-3l5 3V4h3v16z" fill="#e0a43c"/>' },
+  { id:"park", label:_t("Parco"), cost:50, key:"6", icon:'<circle cx="9" cy="10" r="5" fill="#6cc070"/><circle cx="15.5" cy="12" r="4" fill="#4e9e55"/><path d="M9 14v6M15.5 15v5" stroke="#b7865a" stroke-width="2"/>' },
+  { id:"power", label:_t("Centrale"), cost:2500, key:"7", icon:'<path d="M13 2L5 13h6l-2 9 9-12h-6z" fill="#f2b544"/>' },
+  { id:"police", label:_t("Polizia"), cost:600, key:"9", icon:'<path d="M4 20V10l8-6 8 6v10z" fill="#4f86e8"/><path d="M12 8l1.5 3 3.3.4-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.4z" fill="#fff"/>' },
+  { id:"fire", label:_t("Pompieri"), cost:700, key:"0", icon:'<rect x="3" y="9" width="18" height="11" fill="#e5533d"/><rect x="6" y="12" width="5" height="8" fill="#f4efe6"/><rect x="13" y="12" width="5" height="8" fill="#f4efe6"/><rect x="16" y="3" width="4" height="6" fill="#c9442f"/>' },
+  { id:"hospital", label:_t("Ospedale"), cost:1500, key:"q", icon:'<rect x="4" y="5" width="16" height="15" fill="#f2f4f4"/><path d="M10.5 7.5h3v3h3v3h-3v3h-3v-3h-3v-3h3z" fill="#e5333d"/>' },
+  { id:"school", label:_t("Scuola"), cost:900, key:"e", icon:'<rect x="3" y="10" width="18" height="10" fill="#e8c547"/><path d="M3 10l9-6 9 6z" fill="#c9503c"/><rect x="10" y="14" width="4" height="6" fill="#6b4a2a"/>' },
+  { id:"bulldoze", label:_t("Demolisci"), cost:5, key:"8", icon:'<path d="M4 15h10l3-4h3v8H4z" fill="#ec6a52"/><path d="M6 15V9h6l2 6" stroke="#ec6a52" stroke-width="2" fill="none"/><circle cx="8" cy="20" r="1.6" fill="#eef1e8"/><circle cx="16" cy="20" r="1.6" fill="#eef1e8"/>' },
 ];
 
 
@@ -291,7 +727,7 @@ const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (x, y, s = 0) => { let h = Math.imul(x + 374761393, 668265263) ^ Math.imul(y + 2246822519 + s, 3266489917); h = Math.imul(h ^ h >>> 13, 1274126177); return (h ^ h >>> 16) >>> 0; };
-const fmt = n => Math.round(n).toLocaleString("it-IT");
+const fmt = n => Math.round(n).toLocaleString(LANG === "it" ? "it-IT" : "en-GB");
 const money = n => (n < 0 ? "−€ " : "€ ") + fmt(Math.abs(n));
 // Registro moduli: ogni modulo aggiunge { id, newGame(S), day(), refresh(), draw(ctx,ox,oy,z,x0,x1,y0,y1), save(), load(d) }
 const MODS = [];
@@ -532,12 +968,12 @@ function monthEnd(){
   const exp = Object.values(c).reduce((a, b) => a + b, 0) + interest, wasPositive = S.money >= 0;
   S.money += inc - exp;
   S.last = { inc, ...c, net: inc - exp, month: MONTHS[((S.day / 30 | 0) - 1 + 12) % 12] };
-  if (S.money < 0 && wasPositive) toast("Le casse sono in rosso: alza le tasse o riduci le spese.");
-  else if (interest) toast(`Debito: ${money(interest)} di interessi questo mese.`);
-  else if ((derived.jam || 0) > 0.12) toast("Strade intasate: la crescita rallenta. Aggiungi strade parallele.");
+  if (S.money < 0 && wasPositive) toast(_t("Le casse sono in rosso: alza le tasse o riduci le spese."));
+  else if (interest) toast(_t`Debito: ${money(interest)} di interessi questo mese.`);
+  else if ((derived.jam || 0) > 0.12) toast(_t("Strade intasate: la crescita rallenta. Aggiungi strade parallele."));
   save();
 }
-const MILESTONES = [[100,"Primi 100 abitanti: è nato un villaggio."],[500,"500 abitanti: ora sei un paese."],[2000,"2.000 abitanti: benvenuti in città."],[5000,"5.000 abitanti: una città vera."],[12000,"12.000 abitanti: è una metropoli in miniatura."]];
+const MILESTONES = [[100,_t("Primi 100 abitanti: è nato un villaggio.")],[500,_t("500 abitanti: ora sei un paese.")],[2000,_t("2.000 abitanti: benvenuti in città.")],[5000,_t("5.000 abitanti: una città vera.")],[12000,_t("12.000 abitanti: è una metropoli in miniatura.")]];
 function milestones(){
   for (const [n, msg] of MILESTONES) if (S.stats.pop >= n && S.best < n){ S.best = n; toast(msg); }
 }
@@ -578,7 +1014,7 @@ function plan(tool, a, b){
 }
 function apply(tool, p){
   if (!p.ok.length) return;
-  if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+  if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
   S.money -= p.cost;
   for (const i of p.ok){
     S.level[i] = 0;
@@ -826,7 +1262,7 @@ for (const t of TOOLS){
   const b = document.createElement("button");
   b.className = "tool"; b.id = "tool-" + t.id; b.dataset.tool = t.id; b.setAttribute("aria-pressed", "false");
   b.title = `${t.label} (${t.key})`;
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><b>${t.label}</b><small>${t.cost == null ? "mappa" : "€ " + fmt(t.cost)}</small>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><b>${t.label}</b><small>${t.cost == null ? _t("mappa") : "€ " + fmt(t.cost)}</small>`;
   b.addEventListener("click", () => setTool(t.id));
   toolsEl.appendChild(b);
 }
@@ -850,25 +1286,25 @@ function setDemandBar(el, v){
   el.style.opacity = v >= 0 ? 1 : 0.55;
 }
 function hintText(){
-  if (S.money < 0) return "Bilancio in rosso: alza un po' le tasse o demolisci strade inutili.";
-  if (derived.roads === 0) return "Traccia una strada: scegli Strada e trascina sulla mappa.";
-  if (derived.zones === 0) return "Disegna una zona Residenze accanto alla strada (entro 3 caselle).";
-  if (derived.plants === 0) return "Senza corrente non cresce nulla: costruisci una Centrale che tocchi strade o lotti.";
-  if (derived.powerCap && derived.powerUsed >= derived.powerCap) return "La centrale è al limite (500 lotti): costruiscine un'altra.";
-  if (derived.zonesNoRoad > 0) return `${derived.zonesNoRoad} lotti sono troppo lontani dalle strade.`;
-  if (derived.zonesNoPower > 0) return `${derived.zonesNoPower} lotti senza corrente: collegali alla rete con strade o altri lotti.`;
-  if (demand.I > 0.5 && derived.freeI === 0) return "Gli abitanti cercano lavoro: aggiungi zone Industria.";
-  if (demand.C > 0.5 && derived.freeC === 0) return "La gente vuole fare acquisti: aggiungi zone Negozi.";
-  if (demand.R > 0.5 && derived.freeR === 0) return "Le aziende cercano lavoratori: aggiungi zone Residenze.";
-  if (S.stats.pop > 300 && derived.parks === 0) return "Le case grandi nascono vicino ai parchi e lontano dalle fabbriche.";
-  if (S.tax < 6 && S.stats.pop > 200) return "Tasse basse: la città cresce in fretta ma le casse si svuotano.";
-  return "La città cresce. Tieni d'occhio la domanda R · N · I in alto.";
+  if (S.money < 0) return _t("Bilancio in rosso: alza un po' le tasse o demolisci strade inutili.");
+  if (derived.roads === 0) return _t("Traccia una strada: scegli Strada e trascina sulla mappa.");
+  if (derived.zones === 0) return _t("Disegna una zona Residenze accanto alla strada (entro 3 caselle).");
+  if (derived.plants === 0) return _t("Senza corrente non cresce nulla: costruisci una Centrale che tocchi strade o lotti.");
+  if (derived.powerCap && derived.powerUsed >= derived.powerCap) return _t("La centrale è al limite (500 lotti): costruiscine un'altra.");
+  if (derived.zonesNoRoad > 0) return _t`${derived.zonesNoRoad} lotti sono troppo lontani dalle strade.`;
+  if (derived.zonesNoPower > 0) return _t`${derived.zonesNoPower} lotti senza corrente: collegali alla rete con strade o altri lotti.`;
+  if (demand.I > 0.5 && derived.freeI === 0) return _t("Gli abitanti cercano lavoro: aggiungi zone Industria.");
+  if (demand.C > 0.5 && derived.freeC === 0) return _t("La gente vuole fare acquisti: aggiungi zone Negozi.");
+  if (demand.R > 0.5 && derived.freeR === 0) return _t("Le aziende cercano lavoratori: aggiungi zone Residenze.");
+  if (S.stats.pop > 300 && derived.parks === 0) return _t("Le case grandi nascono vicino ai parchi e lontano dalle fabbriche.");
+  if (S.tax < 6 && S.stats.pop > 200) return _t("Tasse basse: la città cresce in fretta ma le casse si svuotano.");
+  return _t("La città cresce. Tieni d'occhio la domanda R · N · I in alto.");
 }
 let lastHint = "";
 function updateHud(){
   const m = (S.day / 30 | 0) % 12, yr = (S.day / 360 | 0) + 1;
   $("cityName").textContent = S.name;
-  $("date").textContent = `${MONTHS[m]} · Anno ${yr}`;
+  $("date").textContent = _t`${MONTHS[m]} · Anno ${yr}`;
   const mo = $("money"); mo.textContent = money(S.money); mo.classList.toggle("neg", S.money < 0);
   $("pop").textContent = fmt(S.stats.pop);
   setDemandBar($("dR"), demand.R); setDemandBar($("dC"), demand.C); setDemandBar($("dI"), demand.I);
@@ -878,19 +1314,19 @@ function updateHud(){
 }
 function fillBudget(){
   const L = S.last, c = monthlyCosts(), inc = monthlyIncome();
-  $("bMonth").textContent = L ? `Ultimo mese chiuso: ${L.month}. Tra parentesi la stima per il mese in corso.` : "Il primo mese non è ancora chiuso: questa è la stima.";
+  $("bMonth").textContent = L ? _t`Ultimo mese chiuso: ${L.month}. Tra parentesi la stima per il mese in corso.` : _t("Il primo mese non è ancora chiuso: questa è la stima.");
   const r = (lbl, a, b) => `<span>${lbl}</span><span>${L ? money(a) : ""} <span style="color:var(--muted)">(${money(b)})</span></span>`;
   const rows = [
-    r("Tasse incassate", L?.inc ?? 0, inc),
-    r(`Strade · ${fmt(derived.roads)} caselle`, -(L?.roads ?? 0), -c.roads),
-    r(`Centrali · ${derived.plants}`, -(L?.power ?? 0), -c.power),
-    r(`Parchi · ${derived.parks}`, -(L?.parks ?? 0), -c.parks),
-    r("Servizi cittadini", -(L?.services ?? 0), -(c.services || 0)),
+    r(_t("Tasse incassate"), L?.inc ?? 0, inc),
+    r(_t`Strade · ${fmt(derived.roads)} caselle`, -(L?.roads ?? 0), -c.roads),
+    r(_t`Centrali · ${derived.plants}`, -(L?.power ?? 0), -c.power),
+    r(_t`Parchi · ${derived.parks}`, -(L?.parks ?? 0), -c.parks),
+    r(_t("Servizi cittadini"), -(L?.services ?? 0), -(c.services || 0)),
   ];
   const net = inc - Object.values(c).reduce((a, b) => a + b, 0);
-  rows.push(`<span class="sum">Saldo mensile</span><span class="sum ${ (L ? L.net : net) < 0 ? "no" : "ok"}">${L ? money(L.net) : ""} <span style="color:var(--muted)">(${money(net)})</span></span>`);
-  rows.push(`<span>Corrente usata</span><span>${fmt(derived.powerUsed)} / ${fmt(derived.powerCap)}</span>`);
-  rows.push(`<span>Posti di lavoro</span><span>${fmt(S.stats.cj + S.stats.ij)}</span>`);
+  rows.push(_t`<span class="sum">Saldo mensile</span><span class="sum ${ (L ? L.net : net) < 0 ? "no" : "ok"}">${L ? money(L.net) : ""} <span style="color:var(--muted)">(${money(net)})</span></span>`);
+  rows.push(_t`<span>Corrente usata</span><span>${fmt(derived.powerUsed)} / ${fmt(derived.powerCap)}</span>`);
+  rows.push(_t`<span>Posti di lavoro</span><span>${fmt(S.stats.cj + S.stats.ij)}</span>`);
   $("bRows").innerHTML = rows.join("");
   $("tax").value = S.tax; $("taxOut").textContent = S.tax + "%";
 }
@@ -899,32 +1335,33 @@ $("bClose").addEventListener("click", () => { $("budget").hidden = true; });
 $("budget").addEventListener("click", e => { if (e.target.id === "budget") $("budget").hidden = true; });
 $("tax").addEventListener("input", e => { S.tax = +e.target.value; computeDemand(); fillBudget(); dirtyHud = true; });
 $("newCityBtn").addEventListener("click", () => openNewGame(false));   // schermata in js_10_nuova_partita.js
+$("bClose").insertAdjacentHTML("beforebegin", langSelect().replace('class="ng-in lang-sel"', 'class="btn lang-sel"'));
 $("helpBtn").addEventListener("click", () => { $("budget").hidden = true; $("welcome").hidden = false; });
 $("wStart").addEventListener("click", () => { $("welcome").hidden = true; store.set("quartieri.seenHelp", "1"); setTool("road"); });
 $("infoClose").addEventListener("click", () => { $("info").hidden = true; selected = null; dirty = true; });
 
-const NAMES = { 0:"Prato", 1:"Acqua", 2:"Bosco", 3:"Strada", 4:"Residenze", 5:"Negozi", 6:"Industria", 7:"Parco", 8:"Centrale elettrica" };
-const LEVELS = { 4:["Lotto libero","Villette","Palazzine","Condomini"], 5:["Lotto libero","Botteghe","Uffici","Torre commerciale"], 6:["Lotto libero","Officine","Capannoni","Stabilimento"] };
+const NAMES = { 0:_t("Prato"), 1:_t("Acqua"), 2:_t("Bosco"), 3:_t("Strada"), 4:_t("Residenze"), 5:_t("Negozi"), 6:_t("Industria"), 7:_t("Parco"), 8:_t("Centrale elettrica") };
+const LEVELS = { 4:[_t("Lotto libero"),_t("Villette"),_t("Palazzine"),_t("Condomini")], 5:[_t("Lotto libero"),_t("Botteghe"),_t("Uffici"),_t("Torre commerciale")], 6:[_t("Lotto libero"),_t("Officine"),_t("Capannoni"),_t("Stabilimento")] };
 function showInfo(x, y){
   if (x < 0 || y < 0 || x >= W || y >= H) return;
   const i = y * W + x, t = S.tiles[i], l = S.level[i];
   selected = { x, y };
   $("infoTitle").textContent = isZone(t) ? `${NAMES[t]} · ${LEVELS[t][l]}` : NAMES[t];
   const rows = [];
-  const yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
+  const yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
   if (isZone(t)){
-    rows.push(t === T.R ? `<span>Abitanti</span><span>${POP[l]}</span>` : `<span>Posti di lavoro</span><span>${(t === T.C ? JOB_C : JOB_I)[l]}</span>`);
-    rows.push(`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}`);
-    rows.push(`<span>Corrente</span>${yn(powered[i], "collegata", "assente")}`);
-    rows.push(`<span>Domanda</span><span>${Math.round(demand[t === T.R ? "R" : t === T.C ? "C" : "I"] * 100)}</span>`);
+    rows.push(t === T.R ? _t`<span>Abitanti</span><span>${POP[l]}</span>` : _t`<span>Posti di lavoro</span><span>${(t === T.C ? JOB_C : JOB_I)[l]}</span>`);
+    rows.push(_t`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}`);
+    rows.push(_t`<span>Corrente</span>${yn(powered[i], "collegata", "assente")}`);
+    rows.push(_t`<span>Domanda</span><span>${Math.round(demand[t === T.R ? "R" : t === T.C ? "C" : "I"] * 100)}</span>`);
   } else if (t === T.POWER){
-    rows.push(`<span>Capacità</span><span>${POWER_CAP} lotti</span>`, `<span>Rete totale</span><span>${derived.powerUsed} / ${derived.powerCap}</span>`, `<span>Costo mensile</span><span>€ 60</span>`);
+    rows.push(_t`<span>Capacità</span><span>${POWER_CAP} lotti</span>`, _t`<span>Rete totale</span><span>${derived.powerUsed} / ${derived.powerCap}</span>`, _t`<span>Costo mensile</span><span>€ 60</span>`);
   } else if (t === T.ROAD){
-    rows.push(`<span>Corrente</span>${yn(powered[i], "porta la rete", "non collegata")}`, `<span>Costo mensile</span><span>€ 0,50</span>`);
+    rows.push(_t`<span>Corrente</span>${yn(powered[i], _t("porta la rete"), _t("non collegata"))}`, _t`<span>Costo mensile</span><span>€ 0,50</span>`);
   }
   if (t !== T.WATER){
-    rows.push(`<span>Inquinamento</span><span>${pollution[i] < 1 ? "nullo" : pollution[i] < 5 ? "basso" : pollution[i] < 12 ? "medio" : "alto"}</span>`);
-    const lv = landValue(i); rows.push(`<span>Valore del suolo</span><span>${lv > 0.35 ? "alto" : lv > 0.08 ? "medio" : lv > -0.3 ? "basso" : "molto basso"}</span>`);
+    rows.push(_t`<span>Inquinamento</span><span>${pollution[i] < 1 ? "nullo" : pollution[i] < 5 ? "basso" : pollution[i] < 12 ? "medio" : "alto"}</span>`);
+    const lv = landValue(i); rows.push(_t`<span>Valore del suolo</span><span>${lv > 0.35 ? "alto" : lv > 0.08 ? "medio" : lv > -0.3 ? "basso" : _t("molto basso")}</span>`);
   }
   $("infoRows").innerHTML = rows.join("");
   $("info").hidden = false; dirty = true;
@@ -1023,7 +1460,7 @@ cv.addEventListener("wheel", e => {
 }, { passive: false });
 const keysDown = new Set();
 window.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === _t("INPUT")) return;
   const t = TOOLS.find(t => t.key === e.key); if (t){ setTool(t.id); return; }
   if (e.key === " "){ e.preventDefault(); setSpeed(S.speed === 0 ? (S.prevSpeed || 1) : (S.prevSpeed = S.speed, 0)); return; }
   if (e.key === "Escape"){ if (!$("budget").hidden) $("budget").hidden = true; else if (!$("welcome").hidden) $("welcome").hidden = true; else { drag = null; preview = null; setTool("explore"); } return; }
@@ -1037,18 +1474,18 @@ window.addEventListener("resize", resize);
 
 
 // ======================= nuova partita: scenari, difficoltà, schermata =======================
-NAMES[T.ROCK] = "Roccia"; NAMES[T.SAND] = "Sabbia";
+NAMES[T.ROCK] = _t("Roccia"); NAMES[T.SAND] = _t("Sabbia");
 const SCENARI = [
-  { id:"costa", label:"Costa", desc:"Mare lungo un lato, con spiagge." },
-  { id:"pianura", label:"Pianura", desc:"Terreno aperto e facile da costruire." },
-  { id:"montagna", label:"Montagna", desc:"Rilievi rocciosi: poca terra piana." },
-  { id:"deserto", label:"Deserto", desc:"Sabbia, pochi alberi e qualche oasi." },
-  { id:"fiume", label:"Fiume e laghi", desc:"Un fiume e un lago nella valle." },
+  { id:"costa", label:_t("Costa"), desc:_t("Mare lungo un lato, con spiagge.") },
+  { id:"pianura", label:_t("Pianura"), desc:_t("Terreno aperto e facile da costruire.") },
+  { id:"montagna", label:_t("Montagna"), desc:_t("Rilievi rocciosi: poca terra piana.") },
+  { id:"deserto", label:_t("Deserto"), desc:_t("Sabbia, pochi alberi e qualche oasi.") },
+  { id:"fiume", label:_t("Fiume e laghi"), desc:_t("Un fiume e un lago nella valle.") },
 ];
 const DIFF_DESC = {
-  facile: "Quasi rilassato: fondi alti, costi bassi, tasse tollerate.",
-  normale: "L'equilibrio di base del gioco.",
-  difficile: "Fondi scarsi, costi alti, domanda esigente, tasse molto sensibili, crescita lenta, più avversità.",
+  facile: _t("Quasi rilassato: fondi alti, costi bassi, tasse tollerate."),
+  normale: _t("L'equilibrio di base del gioco."),
+  difficile: _t("Fondi scarsi, costi alti, domanda esigente, tasse molto sensibili, crescita lenta, più avversità."),
 };
 
 // Genera il terreno di uno scenario (tutto erba tranne dove indicato). La zona di partenza al centro resta libera.
@@ -1104,7 +1541,7 @@ let ngScenario = "fiume", ngDiff = "normale", ngFirst = false;
 (function buildNewGame(){
   const el = document.createElement("div");
   el.className = "sheet"; el.id = "newgame"; el.hidden = true;
-  el.innerHTML = `<div class="card" role="dialog" aria-labelledby="ngTitle">
+  el.innerHTML = _t`<div class="card" role="dialog" aria-labelledby="ngTitle">
     <h2 id="ngTitle">Nuova partita</h2>
     <label class="ng-l" for="ngName">Nome della città</label>
     <input id="ngName" class="ng-in" maxlength="24" autocomplete="off" placeholder="Es. Valfiorita">
@@ -1114,7 +1551,8 @@ let ngScenario = "fiume", ngDiff = "normale", ngFirst = false;
     <div class="row-actions" style="margin-top:12px"><button class="btn" id="ngCancel">Annulla</button><button class="btn primary" id="ngStart" disabled>Fonda la città</button></div>
   </div>`;
   document.body.appendChild(el);
-  const opt = (g, id, label) => `<button type="button" class="ng-o" data-g="${g}" data-id="${id}">${label}</button>`;
+  $("ngTitle").insertAdjacentHTML("afterend", `<label class="ng-l">${_t("Lingua")}${LANG === "it" ? " · Language" : ""}</label>${langSelect()}`);
+  const opt = (g, id, label) => _t`<button type="button" class="ng-o" data-g="${g}" data-id="${id}">${label}</button>`;
   $("ngSc").innerHTML = SCENARI.map(s => opt("sc", s.id, s.label)).join("");
   $("ngDf").innerHTML = Object.values(DIFFS).map(d => opt("df", d.key, d.label)).join("");
   el.addEventListener("click", e => {
@@ -1131,7 +1569,7 @@ function ngRender(){
   for (const b of document.querySelectorAll("#newgame .ng-o")) b.classList.toggle("sel", b.dataset.id === (b.dataset.g === "sc" ? ngScenario : ngDiff));
   $("ngScD").textContent = SCENARI.find(s => s.id === ngScenario).desc;
   const d = DIFFS[ngDiff];
-  $("ngDfD").textContent = `${DIFF_DESC[ngDiff]} Fondi iniziali: ${money(d.money)}.`;
+  $("ngDfD").textContent = _t`${DIFF_DESC[ngDiff]} Fondi iniziali: ${money(d.money)}.`;
   $("ngStart").disabled = !$("ngName").value.trim();
 }
 function openNewGame(first){
@@ -1147,7 +1585,7 @@ function startNewGame(){
   S = newCity(seed, { name, scenario: ngScenario, diff: ngDiff }); applyDiff(S);
   Object.assign(cam, { x: W / 2 - 6, y: H / 2 }); fitZoom();
   refreshAll(); setSpeed(1); save(); selected = null; $("info").hidden = true; $("newgame").hidden = true;
-  if (ngFirst && !store.get("quartieri.seenHelp")) $("welcome").hidden = false; else toast(`Benvenuto a ${S.name}.`);
+  if (ngFirst && !store.get("quartieri.seenHelp")) $("welcome").hidden = false; else toast(_t`Benvenuto a ${S.name}.`);
 }
 
 // ======================= rilievi: catene montuose, altezza per casella (S.height, 0-252 a passi di 4) =======================
@@ -1204,8 +1642,8 @@ function genRilievi(sc, tiles, rand, free){
 // ======================= progressione e mercato =======================
 // Cicli di boom/crisi (DIFF.vol: morbidi a Facile, duri a Difficile) e sblocchi legati alla popolazione.
 {
-  const UNLOCK = { hospital: [400, "Ospedale"], school: [800, "Scuola"] };           // attrezzo -> [abitanti, nome]
-  const GOALS = [[400, "Sbloccato: Ospedale."], [800, "Sbloccata: Scuola."], [2000, "Centrali elettriche potenziate: +50% di energia."], [5000, "Città vera: +10% di entrate fiscali."]];
+  const UNLOCK = { hospital: [400, _t("Ospedale")], school: [800, _t("Scuola")] };           // attrezzo -> [abitanti, nome]
+  const GOALS = [[400, _t("Sbloccato: Ospedale.")], [800, _t("Sbloccata: Scuola.")], [2000, _t("Centrali elettriche potenziate: +50% di energia.")], [5000, _t("Città vera: +10% di entrate fiscali.")]];
   // mercato: onda deterministica (seme + giorno), da -1 (crisi) a +1 (boom)
   const mk = () => { const d = S.day, p = (S.seed % 628) / 100; return Math.sin(d / 95 + p) * 0.65 + Math.sin(d / 37 + p * 2.3) * 0.35; };
   let state = 0, lastS = null;
@@ -1218,12 +1656,12 @@ function genRilievi(sc, tiles, rand, free){
     if (lastS !== S){ lastS = S; state = 0; }
     const m = mk(), v = DIFF.vol ?? 0; if (v < 0.1 || S.day % 5) return;
     const st = m < -0.55 ? -1 : m > 0.55 ? 1 : 0;
-    if (st !== state){ state = st; if (st < 0) toast("Crisi economica: consumi e imprese in calo."); else if (st > 0) toast("Boom economico: la domanda è in crescita."); }
+    if (st !== state){ state = st; if (st < 0) toast(_t("Crisi economica: consumi e imprese in calo.")); else if (st > 0) toast(_t("Boom economico: la domanda è in crescita.")); }
   } });
   const ap = apply;
   apply = function(tl, p){
     const u = UNLOCK[tl];
-    if (u && S.stats.pop < u[0] && S.best < u[0]){ toast(`${u[1]}: si sblocca a ${fmt(u[0])} abitanti.`); return; }
+    if (u && S.stats.pop < u[0] && S.best < u[0]){ toast(_t`${u[1]}: si sblocca a ${fmt(u[0])} abitanti.`); return; }
     return ap(tl, p);
   };
   const ms = milestones;
@@ -1242,30 +1680,30 @@ function genRilievi(sc, tiles, rand, free){
   const upd = () => {
     if (!banner) return;
     banner.hidden = !st.on;
-    if (st.on) banner.textContent = `Amministrazione controllata: tasse ${TASSA}%, spese ridotte, costruzione bloccata fino a ${money(soglie()[1])}.`;
+    if (st.on) banner.textContent = _t`Amministrazione controllata: tasse ${TASSA}%, spese ridotte, costruzione bloccata fino a ${money(soglie()[1])}.`;
   };
-  const bloccato = what => { toast(`Amministrazione controllata: ${what} è bloccato finché i fondi non tornano sopra ${money(soglie()[1])}.`); };
+  const bloccato = what => { toast(_t`Amministrazione controllata: ${what} è bloccato finché i fondi non tornano sopra ${money(soglie()[1])}.`); };
   function entra(){
     st = { on: true, prev: S.tax, since: S.day }; S.tax = TASSA; S.speed = Math.min(S.speed, 3);
-    toast(`Fondi sotto ${money(soglie()[0])}: subentra un commissario. Tasse al ${TASSA}%, spese ridotte, costruzione bloccata.`);
+    toast(_t`Fondi sotto ${money(soglie()[0])}: subentra un commissario. Tasse al ${TASSA}%, spese ridotte, costruzione bloccata.`);
     computeDemand(); dirtyHud = true; upd();
   }
   function esce(){
     S.tax = st.prev; st = { on: false, prev: 9, since: 0 };
-    toast("Debito ripianato: il commissario lascia la città e il controllo torna a te.");
+    toast(_t("Debito ripianato: il commissario lascia la città e il controllo torna a te."));
     computeDemand(); dirtyHud = true; upd();
   }
   function install(){
     installed = true;
-    const ap = apply; apply = function(tl, p){ if (st.on && p && p.ok && p.ok.length){ bloccato("costruire o demolire"); return; } return ap(tl, p); };
+    const ap = apply; apply = function(tl, p){ if (st.on && p && p.ok && p.ok.length){ bloccato(_t("costruire o demolire")); return; } return ap(tl, p); };
     const mc = monthlyCosts; monthlyCosts = () => { const c = mc(); if (st.on) for (const k in c) c[k] = Math.round(c[k] * SPESE); return c; };
     const fb = fillBudget;
     fillBudget = function(){
       fb();
-      if (st.on) $("bRows").insertAdjacentHTML("afterbegin", `<span class="no">Amministrazione controllata</span><span class="no">tasse ${TASSA}%, fino a ${money(soglie()[1])}</span>`);
+      if (st.on) $("bRows").insertAdjacentHTML("afterbegin", _t`<span class="no">Amministrazione controllata</span><span class="no">tasse ${TASSA}%, fino a ${money(soglie()[1])}</span>`);
       $("tax").disabled = st.on; upd();
     };
-    $("tax").addEventListener("input", e => { if (st.on){ e.stopImmediatePropagation(); e.target.value = S.tax; bloccato("il cambio delle tasse"); } }, true);
+    $("tax").addEventListener("input", e => { if (st.on){ e.stopImmediatePropagation(); e.target.value = S.tax; bloccato(_t("il cambio delle tasse")); } }, true);
     banner = document.createElement("div"); banner.id = "commBanner"; banner.hidden = true; banner.setAttribute("role", "status");
     banner.style.cssText = "pointer-events:auto;background:var(--bad);color:#2b0c06;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;max-width:min(560px,100%);margin-top:6px";
     $("hint").parentNode.insertBefore(banner, $("hint"));
@@ -1292,7 +1730,7 @@ function genRilievi(sc, tiles, rand, free){
 // Edificio che richiede strada e corrente. Nel raggio, negozi e industrie rendono di più (entrate e crescita);
 // più banche sullo stesso lotto hanno rendimenti decrescenti (1, 1/2, 1/4...). Prestito semplice per uscire da una crisi.
 T.BANK ??= 22;
-const BANCA = { nome: "Banca", cost: 1800, mensile: 90, raggio: 10, col: "#e8c547", maxInc: 0.25, maxDom: 0.15, prestito: 3000, rata: 290, rate: 12 };
+const BANCA = { nome: _t("Banca"), cost: 1800, mensile: 90, raggio: 10, col: "#e8c547", maxInc: 0.25, maxDom: 0.15, prestito: 3000, rata: 290, rate: 12 };
 let bankCov = new Float32Array(N), bankN = 0, bankAct = 0, bankShare = 0;   // copertura 0..1.2, banche totali/attive, quota pesata di lavoro coperto
 const loan = { left: 0 };                                                   // rate residue del prestito
 const bankCost = () => Math.round(BANCA.cost * diffMul());
@@ -1344,9 +1782,9 @@ function bankShareCalc(){
   apply = function(tl, p){
     if (tl !== "bank") return ap(tl, p);
     if (!p.ok.length) return;
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; const i = p.ok[0]; S.tiles[i] = T.BANK; S.level[i] = 0; refreshAll();
-    toast(bankOk(i) ? "Banca costruita: negozi e industrie vicini rendono di più." : "Banca: serve una strada vicina e la corrente per funzionare.");
+    toast(bankOk(i) ? _t("Banca costruita: negozi e industrie vicini rendono di più.") : _t("Banca: serve una strada vicina e la corrente per funzionare."));
   };
   const pc = previewColor; previewColor = () => (tool === "bank" && preview && preview.cost <= S.money) ? BANCA.col + "99" : pc();
   const hint = hintText;
@@ -1354,32 +1792,32 @@ function bankShareCalc(){
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse)/.test(h)) return h;
     const jobs = (S.stats.cj || 0) + (S.stats.ij || 0);
-    if (jobs > 120 && !bankN) return "Molti negozi e industrie: una Banca vicina ne aumenta le entrate (tasto B).";
-    if (jobs > 400 && bankAct && bankShare < 0.35) return "Poche attività sono coperte dalle banche: costruiscine un'altra dove negozi e industrie sono più fitti.";
+    if (jobs > 120 && !bankN) return _t("Molti negozi e industrie: una Banca vicina ne aumenta le entrate (tasto B).");
+    if (jobs > 400 && bankAct && bankShare < 0.35) return _t("Poche attività sono coperte dalle banche: costruiscine un'altra dove negozi e industrie sono più fitti.");
     return h;
   };
   const fb = fillBudget;
   fillBudget = function(){
     fb();
     const rows = $("bRows"), L = S.last;
-    rows.insertAdjacentHTML("beforeend", `<span>Banche · ${bankN}</span><span>${bankAct ? "+" + Math.round(BANCA.maxInc * bankShare * 100) + "% entrate attività" : "nessuna attiva"} (${money(-Math.round(bankN * BANCA.mensile * diffMul()))}/mese)</span>`);
-    if (loan.left) rows.insertAdjacentHTML("beforeend", `<span>Prestito bancario</span><span class="no">${loan.left} rate da ${money(BANCA.rata)}</span>`);
+    rows.insertAdjacentHTML("beforeend", _t`<span>Banche · ${bankN}</span><span>${bankAct ? "+" + Math.round(BANCA.maxInc * bankShare * 100) + _t("% entrate attività") : _t("nessuna attiva")} (${money(-Math.round(bankN * BANCA.mensile * diffMul()))}/mese)</span>`);
+    if (loan.left) rows.insertAdjacentHTML("beforeend", _t`<span>Prestito bancario</span><span class="no">${loan.left} rate da ${money(BANCA.rata)}</span>`);
     else if (bankAct && !(window.COMMISSARIO && COMMISSARIO.attivo()) && S.money < 2000)
-      rows.insertAdjacentHTML("beforeend", `<span>Prestito bancario</span><span><button class="btn" id="loanBtn">Ottieni ${money(BANCA.prestito)}</button> <small>${BANCA.rate} rate da ${money(BANCA.rata)}</small></span>`);
+      rows.insertAdjacentHTML("beforeend", _t`<span>Prestito bancario</span><span><button class="btn" id="loanBtn">Ottieni ${money(BANCA.prestito)}</button> <small>${BANCA.rate} rate da ${money(BANCA.rata)}</small></span>`);
   };
   $("bRows").addEventListener("click", e => {
     if (e.target.id !== "loanBtn" || loan.left || !bankAct) return;
-    S.money += BANCA.prestito; loan.left = BANCA.rate; toast(`Prestito di ${money(BANCA.prestito)}: ${BANCA.rate} rate mensili da ${money(BANCA.rata)}.`); fillBudget(); dirtyHud = true;
+    S.money += BANCA.prestito; loan.left = BANCA.rate; toast(_t`Prestito di ${money(BANCA.prestito)}: ${BANCA.rate} rate mensili da ${money(BANCA.rata)}.`); fillBudget(); dirtyHud = true;
   });
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x, t = S.tiles[i], yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
+    const i = y * W + x, t = S.tiles[i], yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
     if (t === T.BANK){
       $("infoTitle").textContent = BANCA.nome;
-      $("infoRows").insertAdjacentHTML("beforeend", `<span>Raggio</span><span>${BANCA.raggio} caselle</span><span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}<span>Corrente</span>${yn(powered[i], "collegata", "assente")}<span>Effetto</span><span>fino a +${Math.round(BANCA.maxInc * 100)}% entrate e più crescita a negozi/industrie</span><span>Costo mensile</span><span>${money(Math.round(BANCA.mensile * diffMul()))}</span>`);
-    } else if (t === T.C || t === T.I) $("infoRows").insertAdjacentHTML("beforeend", `<span>Copertura bancaria</span><span>${Math.round(Math.min(1, bankCov[i]) * 100)}%</span>`);
+      $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Raggio</span><span>${BANCA.raggio} caselle</span><span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}<span>Corrente</span>${yn(powered[i], "collegata", "assente")}<span>Effetto</span><span>fino a +${Math.round(BANCA.maxInc * 100)}% entrate e più crescita a negozi/industrie</span><span>Costo mensile</span><span>${money(Math.round(BANCA.mensile * diffMul()))}</span>`);
+    } else if (t === T.C || t === T.I) $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Copertura bancaria</span><span>${Math.round(Math.min(1, bankCov[i]) * 100)}%</span>`);
   };
 }
 function bankDraw(px, py, z, i){
@@ -1397,7 +1835,7 @@ MODS.push({
   refresh: bankCompute,
   day(){
     bankShareCalc();
-    if (loan.left && S.day % 30 === 1){ S.money -= BANCA.rata; if (!--loan.left) toast("Prestito bancario estinto."); }
+    if (loan.left && S.day % 30 === 1){ S.money -= BANCA.rata; if (!--loan.left) toast(_t("Prestito bancario estinto.")); }
   },
   save(){ return { loan: loan.left }; },
   load(d){ loan.left = clamp(+(d && d.loan) || 0, 0, BANCA.rate); },
@@ -1411,11 +1849,11 @@ MODS.push({
   },
 });
 {
-  const t = { id: "bank", label: "Banca", key: "b", cost: BANCA.cost };
+  const t = { id: "bank", label: _t("Banca"), key: "b", cost: BANCA.cost };
   TOOLS.push(t);
   const b = document.createElement("button");
-  b.className = "tool"; b.id = "tool-bank"; b.dataset.tool = "bank"; b.setAttribute("aria-pressed", "false"); b.title = "Banca (b)";
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5z" fill="#e8c547"/><path d="M5 11v7M10 11v7M14 11v7M19 11v7" stroke="#e8e2d2" stroke-width="2"/><rect x="3" y="19" width="18" height="2" fill="#e8e2d2"/></svg><b>Banca</b><small>€ ${fmt(BANCA.cost)}</small>`;
+  b.className = "tool"; b.id = "tool-bank"; b.dataset.tool = "bank"; b.setAttribute("aria-pressed", "false"); b.title = _t("Banca (b)");
+  b.innerHTML = _t`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5z" fill="#e8c547"/><path d="M5 11v7M10 11v7M14 11v7M19 11v7" stroke="#e8e2d2" stroke-width="2"/><rect x="3" y="19" width="18" height="2" fill="#e8e2d2"/></svg><b>Banca</b><small>€ ${fmt(BANCA.cost)}</small>`;
   b.addEventListener("click", () => setTool("bank"));
   const bd = $("tool-bulldoze"); bd ? toolsEl.insertBefore(b, bd) : toolsEl.appendChild(b);
 }
@@ -1425,7 +1863,7 @@ MODS.push({
 // aeroporto, poca criminalità e inquinamento, servizi); troppi hotel vicini hanno rendimenti decrescenti.
 // Porta posti di lavoro e domanda ai negozi nel raggio. Sblocco a 300 abitanti; a Costa ricavi +25%.
 T.HOTEL ??= 23;
-const HOTEL = { nome: "Hotel", cost: 2200, mensile: 70, raggio: 8, col: "#d86aa8", ricavo: 260, lavoro: 14, sblocco: 300, maxDom: 0.12 };
+const HOTEL = { nome: _t("Hotel"), cost: 2200, mensile: 70, raggio: 8, col: "#d86aa8", ricavo: 260, lavoro: 14, sblocco: 300, maxDom: 0.12 };
 let hotCov = new Float32Array(N), hotN = 0, hotAct = 0, hotShare = 0, hotJobs = 0, hotInc = 0, hotAvg = 0, hotAttr = new Map();
 const hotCost = () => Math.round(HOTEL.cost * diffMul());
 const hotMon = () => Math.round(HOTEL.mensile * diffMul());
@@ -1492,37 +1930,37 @@ function hotCompute(){
   apply = function(tl, p){
     if (tl !== "hotel") return ap(tl, p);
     if (!p.ok.length) return;
-    if (S.stats.pop < HOTEL.sblocco && S.best < HOTEL.sblocco){ toast(`Hotel: si sblocca a ${fmt(HOTEL.sblocco)} abitanti.`); return; }
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (S.stats.pop < HOTEL.sblocco && S.best < HOTEL.sblocco){ toast(_t`Hotel: si sblocca a ${fmt(HOTEL.sblocco)} abitanti.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; const i = p.ok[0]; S.tiles[i] = T.HOTEL; S.level[i] = 0; refreshAll();
-    toast(hotOk(i) ? "Hotel aperto: porta turisti, lavoro e clienti ai negozi vicini." : "Hotel: serve una strada vicina e la corrente per funzionare.");
+    toast(hotOk(i) ? _t("Hotel aperto: porta turisti, lavoro e clienti ai negozi vicini.") : _t("Hotel: serve una strada vicina e la corrente per funzionare."));
   };
   const pc = previewColor; previewColor = () => (tool === "hotel" && preview && preview.cost <= S.money) ? HOTEL.col + "99" : pc();
   const hint = hintText;
   hintText = function(){
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse|Molti negozi)/.test(h)) return h;
-    if (S.stats.pop >= HOTEL.sblocco && !hotN && ((derived.parks || 0) >= 2 || hotAttrOf(((H >> 1) * W) + (W >> 1)).f.mare > 0.15)) return "La città ha parchi e acqua: un Hotel vicino a strada e corrente porta turisti e lavoro (tasto H).";
-    if (hotN && hotAct < hotN) return "Un Hotel è inattivo: serve una strada vicina e la corrente.";
+    if (S.stats.pop >= HOTEL.sblocco && !hotN && ((derived.parks || 0) >= 2 || hotAttrOf(((H >> 1) * W) + (W >> 1)).f.mare > 0.15)) return _t("La città ha parchi e acqua: un Hotel vicino a strada e corrente porta turisti e lavoro (tasto H).");
+    if (hotN && hotAct < hotN) return _t("Un Hotel è inattivo: serve una strada vicina e la corrente.");
     return h;
   };
   const fb = fillBudget;
   fillBudget = function(){
     fb();
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Turismo · ${hotN} hotel</span><span>${hotAct ? "+" + money(hotInc) + "/mese, " + hotJobs + " posti di lavoro" : "nessun hotel attivo"} (${money(-hotN * hotMon())}/mese)</span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Turismo · ${hotN} hotel</span><span>${hotAct ? "+" + money(hotInc) + "/mese, " + hotJobs + _t(" posti di lavoro") : _t("nessun hotel attivo")} (${money(-hotN * hotMon())}/mese)</span>`);
   };
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x, t = S.tiles[i], yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`, pc = v => Math.round(v * 100) + "%";
+    const i = y * W + x, t = S.tiles[i], yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`, pc = v => Math.round(v * 100) + "%";
     if (t === T.HOTEL){
       $("infoTitle").textContent = HOTEL.nome;
       const o = hotAttr.get(i), ok = hotOk(i);
-      $("infoRows").insertAdjacentHTML("beforeend", `<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}<span>Corrente</span>${yn(powered[i], "collegata", "assente")}` +
-        (ok && o ? `<span>Attrattività</span><span>${pc(Math.min(1, o.a))}${o.pf < 0.5 ? " (inquinamento)" : ""}</span><span>Hotel vicini</span><span>${o.n}${o.n ? " (rendimento " + pc(1 / (1 + 0.4 * o.n)) + ")" : ""}</span><span>Turismo</span><span>${money(Math.round(HOTEL.ricavo * o.eff * (DIFF.incMul ?? 1) * (hotCosta() ? 1.25 : 1)))}/mese</span>` : "") +
-        `<span>Effetto</span><span>${HOTEL.lavoro}+ posti di lavoro e più clienti ai negozi entro ${HOTEL.raggio} caselle</span><span>Costo mensile</span><span>${money(hotMon())}</span>`);
-    } else if (t === T.C && hotCov[i] > 0) $("infoRows").insertAdjacentHTML("beforeend", `<span>Clienti turisti</span><span>${pc(Math.min(1, hotCov[i]))}</span>`);
+      $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}<span>Corrente</span>${yn(powered[i], "collegata", "assente")}` +
+        (ok && o ? _t`<span>Attrattività</span><span>${pc(Math.min(1, o.a))}${o.pf < 0.5 ? " (inquinamento)" : ""}</span><span>Hotel vicini</span><span>${o.n}${o.n ? " (rendimento " + pc(1 / (1 + 0.4 * o.n)) + ")" : ""}</span><span>Turismo</span><span>${money(Math.round(HOTEL.ricavo * o.eff * (DIFF.incMul ?? 1) * (hotCosta() ? 1.25 : 1)))}/mese</span>` : "") +
+        _t`<span>Effetto</span><span>${HOTEL.lavoro}+ posti di lavoro e più clienti ai negozi entro ${HOTEL.raggio} caselle</span><span>Costo mensile</span><span>${money(hotMon())}</span>`);
+    } else if (t === T.C && hotCov[i] > 0) $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Clienti turisti</span><span>${pc(Math.min(1, hotCov[i]))}</span>`);
   };
 }
 function hotDraw(px, py, z, i){
@@ -1547,10 +1985,10 @@ MODS.push({
   },
 });
 {
-  TOOLS.push({ id: "hotel", label: "Hotel", key: "h", cost: HOTEL.cost });
+  TOOLS.push({ id: "hotel", label: _t("Hotel"), key: "h", cost: HOTEL.cost });
   const b = document.createElement("button");
-  b.className = "tool"; b.id = "tool-hotel"; b.dataset.tool = "hotel"; b.setAttribute("aria-pressed", "false"); b.title = "Hotel (h)";
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" fill="#d86aa8"/><path d="M8 8h2M12 8h2M8 12h2M12 12h2" stroke="#f1ece2" stroke-width="2"/><rect x="10" y="15" width="4" height="5" fill="#16202a"/><rect x="15" y="2" width="6" height="4" fill="#fff6d0"/></svg><b>Hotel</b><small>€ ${fmt(HOTEL.cost)}</small>`;
+  b.className = "tool"; b.id = "tool-hotel"; b.dataset.tool = "hotel"; b.setAttribute("aria-pressed", "false"); b.title = _t("Hotel (h)");
+  b.innerHTML = _t`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="16" fill="#d86aa8"/><path d="M8 8h2M12 8h2M8 12h2M12 12h2" stroke="#f1ece2" stroke-width="2"/><rect x="10" y="15" width="4" height="5" fill="#16202a"/><rect x="15" y="2" width="6" height="4" fill="#fff6d0"/></svg><b>Hotel</b><small>€ ${fmt(HOTEL.cost)}</small>`;
   b.addEventListener("click", () => setTool("hotel"));
   const bd = $("tool-bulldoze"); bd ? toolsEl.insertBefore(b, bd) : toolsEl.appendChild(b);
 }
@@ -1560,7 +1998,7 @@ MODS.push({
 // Resa per scenario (pianura/fiume alte, montagna bassa, deserto bassissima senza acqua entro 4 caselle), ridotta dall'inquinamento.
 // Produce cibo: fabbisogno = abitanti / 40. Se coperto: domanda residenziale e salute su; altrimenti si importa (costo mensile crescente).
 T.FARM ??= 24;
-const FARM = { nome: "Fattoria", cost: 6, mensile: 0.6, ricavo: 14, cibo: 1, lavoro: 1.6, col: "#b9a24a", acqua: 4 };
+const FARM = { nome: _t("Fattoria"), cost: 6, mensile: 0.6, ricavo: 14, cibo: 1, lavoro: 1.6, col: "#b9a24a", acqua: 4 };
 const FARM_BIOMA = { pianura: 1.2, fiume: 1.15, costa: 1, montagna: 0.45, deserto: 0.9 };
 let farmN = 0, farmInc = 0, farmJobs = 0, farmFood = 0, farmNeed = 0, farmImp = 0, farmY = new Float32Array(N), farmW = new Uint8Array(N);
 const farmCost = () => Math.round(FARM.cost * diffMul());
@@ -1607,22 +2045,22 @@ function farmCompute(){
   apply = function(tl, p){
     if (tl !== "farm") return ap(tl, p);
     if (!p.ok.length) return;
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; for (const i of p.ok){ S.tiles[i] = T.FARM; S.level[i] = 0; } refreshAll();
-    toast(S.scenario === "deserto" ? "Fattorie nel deserto: rendono solo con acqua vicina (entro 4 caselle)." : "Campi coltivati: producono cibo per la città se c'è una strada vicina.");
+    toast(S.scenario === "deserto" ? _t("Fattorie nel deserto: rendono solo con acqua vicina (entro 4 caselle).") : _t("Campi coltivati: producono cibo per la città se c'è una strada vicina."));
   };
   const pc = previewColor; previewColor = () => (tool === "farm" && preview && preview.cost <= S.money) ? FARM.col + "99" : pc();
   const hint = hintText;
   hintText = function(){
     const h = hint();
-    if (S.stats.pop >= 120 && farmNeed > 2 && farmCover() < 1 && /^(La città cresce|Le case grandi|Tasse basse|Molti negozi)/.test(h)) return farmN ? "Cibo insufficiente: si importa a caro prezzo. Aggiungi Fattorie vicino a strade e acqua (tasto F)." : "La città ha fame: traccia dei campi con le Fattorie (tasto F) per produrre cibo.";
+    if (S.stats.pop >= 120 && farmNeed > 2 && farmCover() < 1 && /^(La città cresce|Le case grandi|Tasse basse|Molti negozi)/.test(h)) return farmN ? _t("Cibo insufficiente: si importa a caro prezzo. Aggiungi Fattorie vicino a strade e acqua (tasto F).") : _t("La città ha fame: traccia dei campi con le Fattorie (tasto F) per produrre cibo.");
     return h;
   };
   const fb = fillBudget;
   fillBudget = function(){
     fb();
     if (!farmN && !farmImp) return;
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Agricoltura · ${farmN} lotti</span><span>+${money(farmInc)}/mese, ${farmJobs} posti; cibo ${farmFood.toFixed(0)}/${farmNeed.toFixed(0)}${farmImp ? ", import " + money(-farmImp) + "/mese" : ""}</span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Agricoltura · ${farmN} lotti</span><span>+${money(farmInc)}/mese, ${farmJobs} posti; cibo ${farmFood.toFixed(0)}/${farmNeed.toFixed(0)}${farmImp ? _t(", import ") + money(-farmImp) + "/mese" : ""}</span>`);
   };
   const si = showInfo;
   showInfo = function(x, y){
@@ -1630,9 +2068,9 @@ function farmCompute(){
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     const i = y * W + x;
     if (S.tiles[i] !== T.FARM) return;
-    const yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
+    const yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
     $("infoTitle").textContent = FARM.nome;
-    $("infoRows").insertAdjacentHTML("beforeend", `<span>Resa</span><span>${Math.round(farmY[i] * 100)}%${pollution[i] > 3 ? " (inquinamento)" : ""}</span><span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana: resa ridotta")}<span>Acqua</span>${S.scenario === "deserto" ? yn(farmW[i], "irrigazione ok (entro 4 caselle)", "nessuna acqua entro 4 caselle: resa bassissima") : `<span>${farmW[i] ? "vicina: resa +10%" : "non vicina (entro 4 caselle): niente bonus"}</span>`}<span>Cibo città</span><span>${farmFood.toFixed(0)} / ${farmNeed.toFixed(0)}</span>`);
+    $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Resa</span><span>${Math.round(farmY[i] * 100)}%${pollution[i] > 3 ? " (inquinamento)" : ""}</span><span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana: resa ridotta"))}<span>Acqua</span>${S.scenario === "deserto" ? yn(farmW[i], _t("irrigazione ok (entro 4 caselle)"), _t("nessuna acqua entro 4 caselle: resa bassissima")) : `<span>${farmW[i] ? _t("vicina: resa +10%") : _t("non vicina (entro 4 caselle): niente bonus")}</span>`}<span>Cibo città</span><span>${farmFood.toFixed(0)} / ${farmNeed.toFixed(0)}</span>`);
   };
 }
 const FARM_COLS = [["#d8c35a", "#b8a23e"], ["#7fb04a", "#5f9138"], ["#c98a3c", "#a86f2c"], ["#e0b4c0", "#c4909f"]];
@@ -1665,10 +2103,10 @@ MODS.push({
   },
 });
 {
-  TOOLS.push({ id: "farm", label: "Fattoria", key: "f", cost: FARM.cost });
+  TOOLS.push({ id: "farm", label: _t("Fattoria"), key: "f", cost: FARM.cost });
   const b = document.createElement("button");
-  b.className = "tool"; b.id = "tool-farm"; b.dataset.tool = "farm"; b.setAttribute("aria-pressed", "false"); b.title = "Fattoria (f)";
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" fill="#8a6a3e"/><path d="M6 4v16M10 4v16M14 4v16M18 4v16" stroke="#d8c35a" stroke-width="2"/></svg><b>Fattoria</b><small>€ ${fmt(FARM.cost)}/lotto</small>`;
+  b.className = "tool"; b.id = "tool-farm"; b.dataset.tool = "farm"; b.setAttribute("aria-pressed", "false"); b.title = _t("Fattoria (f)");
+  b.innerHTML = _t`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" fill="#8a6a3e"/><path d="M6 4v16M10 4v16M14 4v16M18 4v16" stroke="#d8c35a" stroke-width="2"/></svg><b>Fattoria</b><small>€ ${fmt(FARM.cost)}/lotto</small>`;
   b.addEventListener("click", () => setTool("farm"));
   const bd = $("tool-bulldoze"); bd ? toolsEl.insertBefore(b, bd) : toolsEl.appendChild(b);
 }
@@ -1679,7 +2117,7 @@ MODS.push({
 // Effetti nel raggio: istruzione molto più alta, domanda di negozi/uffici (C) e posti qualificati, valore del suolo
 // (più alto per le case: giovani), turismo degli hotel, un po' di traffico di studenti sulle strade vicine.
 T.UNI ??= 25;
-const UNIV = { nome: "Università", cost: 15000, mensile: 600, raggio: 14, col: "#7a5cc0", ogni: 50000, lavoro: 60, istr: 45 };
+const UNIV = { nome: _t("Università"), cost: 15000, mensile: 600, raggio: 14, col: "#7a5cc0", ogni: 50000, lavoro: 60, istr: 45 };
 let uniA = [], uniCov = new Float32Array(N), uniN = 0, uniAct = 0, uniJobs = 0, uniShare = 0;
 const uniCost = () => Math.round(UNIV.cost * diffMul());
 const uniMon = () => Math.round(UNIV.mensile * diffMul());
@@ -1734,37 +2172,37 @@ function uniWrap(){   // js_20 è caricato dopo: aggancio all'indicatore istruzi
   const ap = apply;
   apply = function(tl, p){
     if (tl !== "university") return ap(tl, p);
-    if (!p.ok.length){ toast("L'università richiede un'area libera piana di 2x2 caselle."); return; }
-    if ((S.stats.pop || 0) < UNIV.ogni && uniN === 0){ toast(`Università: sblocco a ${fmt(UNIV.ogni)} abitanti.`); return; }
-    if (uniN >= uniMax()){ toast(`Università: ne puoi costruire una ogni ${fmt(UNIV.ogni)} abitanti (${uniN}/${uniMax()} costruite).`); return; }
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (!p.ok.length){ toast(_t("L'università richiede un'area libera piana di 2x2 caselle.")); return; }
+    if ((S.stats.pop || 0) < UNIV.ogni && uniN === 0){ toast(_t`Università: sblocco a ${fmt(UNIV.ogni)} abitanti.`); return; }
+    if (uniN >= uniMax()){ toast(_t`Università: ne puoi costruire una ogni ${fmt(UNIV.ogni)} abitanti (${uniN}/${uniMax()} costruite).`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; for (const i of p.ok){ S.tiles[i] = T.UNI; S.level[i] = 0; } uniA.push(p.anchor); refreshAll();
-    toast(uniOk(p.anchor) ? "Università aperta: più istruzione, lavoro qualificato e clienti ai negozi." : "Università: serve una strada vicina e la corrente per funzionare.");
+    toast(uniOk(p.anchor) ? _t("Università aperta: più istruzione, lavoro qualificato e clienti ai negozi.") : _t("Università: serve una strada vicina e la corrente per funzionare."));
   };
   const pc = previewColor; previewColor = () => (tool === "university" && preview && preview.cost <= S.money) ? UNIV.col + "99" : pc();
   const hint = hintText;
   hintText = function(){
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse|Molti negozi)/.test(h)) return h;
-    if (uniN < uniMax()) return "Hai abbastanza abitanti: un'Università migliora l'istruzione e attira lavoro qualificato (tasto U).";
-    if (uniN && uniAct < uniN) return "Un'Università è inattiva: serve una strada vicina e la corrente.";
+    if (uniN < uniMax()) return _t("Hai abbastanza abitanti: un'Università migliora l'istruzione e attira lavoro qualificato (tasto U).");
+    if (uniN && uniAct < uniN) return _t("Un'Università è inattiva: serve una strada vicina e la corrente.");
     return h;
   };
   const fb = fillBudget;
   fillBudget = function(){
     fb();
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Università · ${uniN}/${uniMax()}</span><span>${uniAct ? uniJobs + " posti qualificati" : "nessuna attiva"} (${money(-uniN * uniMon())}/mese)</span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Università · ${uniN}/${uniMax()}</span><span>${uniAct ? uniJobs + _t(" posti qualificati") : _t("nessuna attiva")} (${money(-uniN * uniMon())}/mese)</span>`);
   };
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x, a = S.tiles[i] === T.UNI ? uniAt(i) : -1, yn = (b, s, c) => `<span class="${b ? "ok" : "no"}">${b ? s : c}</span>`;
+    const i = y * W + x, a = S.tiles[i] === T.UNI ? uniAt(i) : -1, yn = (b, s, c) => _t`<span class="${b ? "ok" : "no"}">${b ? s : c}</span>`;
     if (a >= 0){
       $("infoTitle").textContent = UNIV.nome;
-      $("infoRows").insertAdjacentHTML("beforeend", `<span>Strada</span>${yn(uniCells(a).some(k => roadDist[k] <= ROAD_REACH), "raggiungibile", "troppo lontana")}<span>Corrente</span>${yn(powered[a], "collegata", "assente")}` +
-        `<span>Costruite</span><span>${uniN} su ${uniMax()} consentite</span><span>Effetto</span><span>istruzione +${UNIV.istr}, ${UNIV.lavoro} posti qualificati, più negozi, valore del suolo e turismo entro ${UNIV.raggio} caselle</span><span>Costo mensile</span><span>${money(uniMon())}</span>`);
-    } else if (uniCov[i] > 0 && (S.tiles[i] === T.R || S.tiles[i] === T.C)) $("infoRows").insertAdjacentHTML("beforeend", `<span>Vicino all'università</span><span>${Math.round(Math.min(1, uniCov[i]) * 100)}%</span>`);
+      $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Strada</span>${yn(uniCells(a).some(k => roadDist[k] <= ROAD_REACH), "raggiungibile", _t("troppo lontana"))}<span>Corrente</span>${yn(powered[a], "collegata", "assente")}` +
+        _t`<span>Costruite</span><span>${uniN} su ${uniMax()} consentite</span><span>Effetto</span><span>istruzione +${UNIV.istr}, ${UNIV.lavoro} posti qualificati, più negozi, valore del suolo e turismo entro ${UNIV.raggio} caselle</span><span>Costo mensile</span><span>${money(uniMon())}</span>`);
+    } else if (uniCov[i] > 0 && (S.tiles[i] === T.R || S.tiles[i] === T.C)) $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Vicino all'università</span><span>${Math.round(Math.min(1, uniCov[i]) * 100)}%</span>`);
   };
 }
 function uniDraw(px, py, z, a){
@@ -1796,15 +2234,15 @@ MODS.push({
 function uniUpdateBtn(){
   const b = $("tool-university"); if (!b) return;
   const pop = S.stats?.pop || 0, sm = b.querySelector("small");
-  const txt = pop < UNIV.ogni && !uniN ? "da " + fmt(UNIV.ogni) + " ab." : `${uniN}/${uniMax()} · € ${fmt(UNIV.cost)}`;
+  const txt = pop < UNIV.ogni && !uniN ? "da " + fmt(UNIV.ogni) + _t(" ab.") : `${uniN}/${uniMax()} · € ${fmt(UNIV.cost)}`;
   if (sm) sm.textContent = txt;
-  b.title = `Università (u): 2x2 caselle, una ogni ${fmt(UNIV.ogni)} abitanti. Costruite ${uniN}/${uniMax()}` + (pop < UNIV.ogni && !uniN ? " (sblocco a 50.000 abitanti)" : "");
+  b.title = _t`Università (u): 2x2 caselle, una ogni ${fmt(UNIV.ogni)} abitanti. Costruite ${uniN}/${uniMax()}` + (pop < UNIV.ogni && !uniN ? _t(" (sblocco a 50.000 abitanti)") : "");
 }
 {
-  TOOLS.push({ id: "university", label: "Università", key: "u", cost: UNIV.cost });
+  TOOLS.push({ id: "university", label: _t("Università"), key: "u", cost: UNIV.cost });
   const b = document.createElement("button");
-  b.className = "tool"; b.id = "tool-university"; b.dataset.tool = "university"; b.setAttribute("aria-pressed", "false"); b.title = "Università (u)";
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-6 10 6z" fill="#7a5cc0"/><path d="M5 11v7M9 11v7M15 11v7M19 11v7" stroke="#e9e2cf" stroke-width="2"/><rect x="3" y="19" width="18" height="2" fill="#c9c2ae"/></svg><b>Università</b><small>€ ${fmt(UNIV.cost)}</small>`;
+  b.className = "tool"; b.id = "tool-university"; b.dataset.tool = "university"; b.setAttribute("aria-pressed", "false"); b.title = _t("Università (u)");
+  b.innerHTML = _t`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-6 10 6z" fill="#7a5cc0"/><path d="M5 11v7M9 11v7M15 11v7M19 11v7" stroke="#e9e2cf" stroke-width="2"/><rect x="3" y="19" width="18" height="2" fill="#c9c2ae"/></svg><b>Università</b><small>€ ${fmt(UNIV.cost)}</small>`;
   b.addEventListener("click", () => setTool("university"));
   const bd = $("tool-bulldoze"); bd ? toolsEl.insertBefore(b, bd) : toolsEl.appendChild(b);
 }
@@ -1816,10 +2254,10 @@ window.UNIVX = { UNIV, uniMax, get n(){ return uniN; }, get act(){ return uniAct
 // Uffici direzionali: sblocco 8000 ab., posti qualificati, bonus a banche e hotel vicini. Più edifici dello stesso tipo vicini rendono meno (1, 1/2, 1/4...).
 T.MARKET ??= 35; T.MALL ??= 36; T.LOGI ??= 37; T.OFFICE ??= 38;
 const ECO = {
-  market:   { t: T.MARKET, nome: "Mercato rionale", key: "m", cost: 350,   mensile: 12,  raggio: 6,  col: "#e8a33c", sblocco: 0,    ricavo: 0,   lavoro: 4,  needPow: false },
-  mall:     { t: T.MALL,   nome: "Centro commerciale", key: "k", cost: 9000, mensile: 380, raggio: 14, col: "#5aa0e0", sblocco: 4000, ricavo: 650, lavoro: 60, needPow: true },
-  logistics:{ t: T.LOGI,   nome: "Magazzino logistico", key: "l", cost: 4500, mensile: 200, raggio: 9, col: "#9a8f7a", sblocco: 1500, ricavo: 300, lavoro: 28, needPow: true },
-  offices:  { t: T.OFFICE, nome: "Uffici direzionali", key: "o", cost: 16000, mensile: 600, raggio: 12, col: "#7a8fd8", sblocco: 8000, ricavo: 900, lavoro: 80, needPow: true },
+  market:   { t: T.MARKET, nome: _t("Mercato rionale"), key: "m", cost: 350,   mensile: 12,  raggio: 6,  col: "#e8a33c", sblocco: 0,    ricavo: 0,   lavoro: 4,  needPow: false },
+  mall:     { t: T.MALL,   nome: _t("Centro commerciale"), key: "k", cost: 9000, mensile: 380, raggio: 14, col: "#5aa0e0", sblocco: 4000, ricavo: 650, lavoro: 60, needPow: true },
+  logistics:{ t: T.LOGI,   nome: _t("Magazzino logistico"), key: "l", cost: 4500, mensile: 200, raggio: 9, col: "#9a8f7a", sblocco: 1500, ricavo: 300, lavoro: 28, needPow: true },
+  offices:  { t: T.OFFICE, nome: _t("Uffici direzionali"), key: "o", cost: 16000, mensile: 600, raggio: 12, col: "#7a8fd8", sblocco: 8000, ricavo: 900, lavoro: 80, needPow: true },
 };
 const ECO_IDS = Object.keys(ECO);
 let ecoCov = {}, ecoN = {}, ecoAct = {}, ecoInfo = new Map(), ecoInc = 0, ecoJobs = 0, ecoShR = 0, ecoShC = 0, ecoShI = 0, ecoDem = { C: 0, I: 0, R: 0 };
@@ -1845,14 +2283,14 @@ function ecoCompute(){
       const cx = b % W, cy = (b / W) | 0;
       let n = 0; for (const g of ls) if (g !== b && Math.hypot(g % W - cx, ((g / W) | 0) - cy) <= r) n++;
       const dec = 1 / (1 + 0.5 * n); let q = 1, extra = "", own = 0;
-      if (k === "market"){ q = (powered[b] ? 1.4 : 1) * (ecoNear(b, r + 2, j => S.tiles[j] === T.FARM) ? 1.3 : 1); extra = (powered[b] ? "corrente: +40%" : "senza corrente: bancarelle") + (q > 1.4 || (!powered[b] && q > 1) ? ", prodotti agricoli +30%" : ""); }
-      else if (k === "mall"){ q = 1 + 0.1 * Math.min(4, ecoNear(b, 3, j => S.tiles[j] === T.ROAD) / 4); own = E.ricavo * dec * cityF * mul; extra = "richiama clienti entro " + r + " caselle"; }
+      if (k === "market"){ q = (powered[b] ? 1.4 : 1) * (ecoNear(b, r + 2, j => S.tiles[j] === T.FARM) ? 1.3 : 1); extra = (powered[b] ? _t("corrente: +40%") : _t("senza corrente: bancarelle")) + (q > 1.4 || (!powered[b] && q > 1) ? _t(", prodotti agricoli +30%") : ""); }
+      else if (k === "mall"){ q = 1 + 0.1 * Math.min(4, ecoNear(b, 3, j => S.tiles[j] === T.ROAD) / 4); own = E.ricavo * dec * cityF * mul; extra = _t("richiama clienti entro ") + r + " caselle"; }
       else if (k === "logistics"){
         const tr = ecoNear(b, r, j => typeof trKind !== "undefined" && (S.tiles[j] === T.TRK || S.tiles[j] === T.TRB) && (trKind[j] === 5 || trKind[j] === 2)), ind = ecoNear(b, r, j => S.tiles[j] === T.I && S.level[j] > 0);
-        q = 1 + 0.35 * Math.min(1, tr / 3); own = E.ricavo * dec * (0.4 + Math.min(1, ind / 8)) * (1 + 0.5 * Math.min(1, tr / 3)) * mul; extra = `${ind} industrie, ${tr ? "porto/ferrovia vicini +" : "nessun porto/ferrovia"}`;
+        q = 1 + 0.35 * Math.min(1, tr / 3); own = E.ricavo * dec * (0.4 + Math.min(1, ind / 8)) * (1 + 0.5 * Math.min(1, tr / 3)) * mul; extra = `${ind} industrie, ${tr ? _t("porto/ferrovia vicini +") : _t("nessun porto/ferrovia")}`;
       } else {
         const bk = ecoNear(b, r, j => S.tiles[j] === T.BANK), ht = ecoNear(b, r, j => S.tiles[j] === T.HOTEL);
-        q = 1 + 0.15 * Math.min(3, bk) + 0.1 * Math.min(3, ht); own = E.ricavo * dec * cityF * (1 + 0.3 * Math.min(3, bk) + 0.2 * Math.min(3, ht)) * mul; extra = `${bk} banche, ${ht} hotel vicini`;
+        q = 1 + 0.15 * Math.min(3, bk) + 0.1 * Math.min(3, ht); own = E.ricavo * dec * cityF * (1 + 0.3 * Math.min(3, bk) + 0.2 * Math.min(3, ht)) * mul; extra = _t`${bk} banche, ${ht} hotel vicini`;
       }
       const jobs = Math.round(E.lavoro * dec + 1); ecoJobs += jobs; ecoInc += own;
       ecoInfo.set(b, { n, dec, q, own, extra, jobs });
@@ -1906,10 +2344,10 @@ const ecoMonTot = () => ECO_IDS.reduce((s, k) => s + ecoN[k] * ecoMon(k), 0);
     if (!ECO[tl]) return ap(tl, p);
     if (!p.ok.length) return;
     const E = ECO[tl];
-    if (E.sblocco && S.stats.pop < E.sblocco && S.best < E.sblocco){ toast(`${E.nome}: si sblocca a ${fmt(E.sblocco)} abitanti.`); return; }
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (E.sblocco && S.stats.pop < E.sblocco && S.best < E.sblocco){ toast(_t`${E.nome}: si sblocca a ${fmt(E.sblocco)} abitanti.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; const i = p.ok[0]; S.tiles[i] = E.t; S.level[i] = 0; refreshAll();
-    toast(ecoOk(tl, i) ? { market: "Mercato aperto: negozi e case vicini ne approfittano.", mall: "Centro commerciale aperto: forte richiamo, ma attenzione al traffico.", logistics: "Magazzino logistico attivo: industrie, porto e ferrovia vicini rendono di più.", offices: "Uffici direzionali attivi: posti qualificati e bonus a banche e hotel." }[tl] : `${E.nome}: serve una strada vicina${E.needPow ? " e la corrente" : ""} per funzionare.`);
+    toast(ecoOk(tl, i) ? { market: _t("Mercato aperto: negozi e case vicini ne approfittano."), mall: _t("Centro commerciale aperto: forte richiamo, ma attenzione al traffico."), logistics: _t("Magazzino logistico attivo: industrie, porto e ferrovia vicini rendono di più."), offices: _t("Uffici direzionali attivi: posti qualificati e bonus a banche e hotel.") }[tl] : _t`${E.nome}: serve una strada vicina${E.needPow ? _t(" e la corrente") : ""} per funzionare.`);
   };
   const pc = previewColor; previewColor = () => (ECO[tool] && preview && preview.cost <= S.money) ? ECO[tool].col + "99" : pc();
   const hint = hintText;
@@ -1917,11 +2355,11 @@ const ecoMonTot = () => ECO_IDS.reduce((s, k) => s + ecoN[k] * ecoMon(k), 0);
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse|Molti negozi)/.test(h)) return h;
     const pop = S.stats.pop || 0;
-    for (const k of ECO_IDS) if (ecoN[k] > ecoAct[k]) return `${ECO[k].nome} inattivo: serve una strada vicina${ECO[k].needPow ? " e la corrente" : ""}.`;
-    if (pop >= 150 && !ecoN.market) return "Un Mercato rionale (tasto M) è economico: più clienti ai negozi e case più ambite.";
-    if (pop >= ECO.mall.sblocco && !ecoN.mall) return "Centro commerciale sbloccato (tasto K): forte richiamo per i negozi, ma porta traffico.";
-    if (pop >= ECO.logistics.sblocco && !ecoN.logistics) return "Un Magazzino logistico (tasto L) aiuta industrie, porto e ferrovia.";
-    if (pop >= ECO.offices.sblocco && !ecoN.offices) return "Uffici direzionali sbloccati (tasto O): lavoro qualificato e bonus a banche e hotel.";
+    for (const k of ECO_IDS) if (ecoN[k] > ecoAct[k]) return _t`${ECO[k].nome} inattivo: serve una strada vicina${ECO[k].needPow ? _t(" e la corrente") : ""}.`;
+    if (pop >= 150 && !ecoN.market) return _t("Un Mercato rionale (tasto M) è economico: più clienti ai negozi e case più ambite.");
+    if (pop >= ECO.mall.sblocco && !ecoN.mall) return _t("Centro commerciale sbloccato (tasto K): forte richiamo per i negozi, ma porta traffico.");
+    if (pop >= ECO.logistics.sblocco && !ecoN.logistics) return _t("Un Magazzino logistico (tasto L) aiuta industrie, porto e ferrovia.");
+    if (pop >= ECO.offices.sblocco && !ecoN.offices) return _t("Uffici direzionali sbloccati (tasto O): lavoro qualificato e bonus a banche e hotel.");
     return h;
   };
   const fb = fillBudget;
@@ -1929,22 +2367,22 @@ const ecoMonTot = () => ECO_IDS.reduce((s, k) => s + ecoN[k] * ecoMon(k), 0);
     fb();
     if (!ecoTot()) return;
     const part = ECO_IDS.filter(k => ecoN[k]).map(k => `${ecoN[k]} ${ECO[k].nome.split(" ")[0].toLowerCase()}`).join(", ");
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Economia · ${part}</span><span>+${money(ecoInc)}/mese, ${ecoJobs} posti; negozi ${Math.round(ecoShC * 100)}%, industrie ${Math.round(ecoShI * 100)}%, case ${Math.round(ecoShR * 100)}% serviti (${money(-ecoMonTot())}/mese)</span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Economia · ${part}</span><span>+${money(ecoInc)}/mese, ${ecoJobs} posti; negozi ${Math.round(ecoShC * 100)}%, industrie ${Math.round(ecoShI * 100)}%, case ${Math.round(ecoShR * 100)}% serviti (${money(-ecoMonTot())}/mese)</span>`);
   };
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x, t = S.tiles[i], k = ecoKind(t), yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`, pc = v => Math.round(v * 100) + "%";
+    const i = y * W + x, t = S.tiles[i], k = ecoKind(t), yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`, pc = v => Math.round(v * 100) + "%";
     if (k){
       const E = ECO[k], o = ecoInfo.get(i);
       $("infoTitle").textContent = E.nome;
-      $("infoRows").insertAdjacentHTML("beforeend", `<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}<span>Corrente</span>${E.needPow ? yn(powered[i], "collegata", "assente") : `<span>${powered[i] ? "collegata: resa +40%" : "non necessaria"}</span>`}` +
-        (o ? `<span>Vicini uguali</span><span>${o.n}${o.n ? " (rendimento " + pc(o.dec) + ")" : ""}</span><span>Effetto</span><span>${o.extra}</span>${o.own ? `<span>Entrate proprie</span><span>${money(Math.round(o.own))}/mese</span>` : ""}<span>Posti di lavoro</span><span>${o.jobs}</span>` : "") +
-        `<span>Raggio</span><span>${E.raggio} caselle</span><span>Costo mensile</span><span>${money(ecoMon(k))}</span>`);
+      $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}<span>Corrente</span>${E.needPow ? yn(powered[i], "collegata", "assente") : `<span>${powered[i] ? _t("collegata: resa +40%") : _t("non necessaria")}</span>`}` +
+        (o ? _t`<span>Vicini uguali</span><span>${o.n}${o.n ? " (rendimento " + pc(o.dec) + ")" : ""}</span><span>Effetto</span><span>${o.extra}</span>${o.own ? _t`<span>Entrate proprie</span><span>${money(Math.round(o.own))}/mese</span>` : ""}<span>Posti di lavoro</span><span>${o.jobs}</span>` : "") +
+        _t`<span>Raggio</span><span>${E.raggio} caselle</span><span>Costo mensile</span><span>${money(ecoMon(k))}</span>`);
     } else if (t === T.C || t === T.R || t === T.I){
       const v = t === T.C ? ecoCov.market[i] + ecoCov.mall[i] : t === T.I ? ecoCov.logistics[i] : ecoCov.market[i] + 0.5 * ecoCov.offices[i];
-      if (v > 0) $("infoRows").insertAdjacentHTML("beforeend", `<span>Servizi economici</span><span>${pc(Math.min(1, v))}${t === T.C ? " (mercato, centro comm.)" : t === T.I ? " (logistica)" : " (mercato, uffici)"}</span>`);
+      if (v > 0) $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Servizi economici</span><span>${pc(Math.min(1, v))}${t === T.C ? _t(" (mercato, centro comm.)") : t === T.I ? " (logistica)" : _t(" (mercato, uffici)")}</span>`);
     }
   };
 }
@@ -1959,7 +2397,7 @@ function ecoDraw(k, px, py, z, i){
     box(px + z * 0.06, py + z * 0.34, z * 0.88, z * 0.38, z * 0.22, "#5aa0e0", "#e8edf0");
     ctx.fillStyle = "#16202a"; ctx.fillRect(px + z * 0.4, py + z * 0.5, z * 0.2, z * 0.22);
     ctx.fillStyle = "#e8c547"; ctx.fillRect(px + z * 0.1, py + z * 0.1, z * 0.8, z * 0.14);
-    if (z >= 12){ ctx.fillStyle = "#16202a"; ctx.font = `bold ${Math.round(z * 0.12)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText("SHOP", px + z * 0.5, py + z * 0.21); ctx.textAlign = "start"; }
+    if (z >= 12){ ctx.fillStyle = "#16202a"; ctx.font = `bold ${Math.round(z * 0.12)}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(_t("SHOP"), px + z * 0.5, py + z * 0.21); ctx.textAlign = "start"; }
   } else if (k === "logistics"){   // capannone con portoni e container
     box(px + z * 0.08, py + z * 0.3, z * 0.84, z * 0.5, z * 0.2, "#7c8590", "#c9ced0");
     ctx.fillStyle = "#4a4f55"; for (let c = 0; c < 3; c++) ctx.fillRect(px + z * (0.16 + c * 0.26), py + z * 0.58, z * 0.18, z * 0.22);
@@ -2008,9 +2446,9 @@ MODS.push({
 // che aiuta la crescita residenziale ad alta densità, uffici/negozi e turismo. Si integra con IND di js_20 senza riscriverlo.
 T.LIB ??= 30; T.MUS ??= 31; T.THE ??= 32;
 const CUL = {
-  library: { t: 30, nome: "Biblioteca", key: "y", cost: 900, mensile: 35, raggio: 10, col: "#b5683a", sblocco: 600, peso: 1, lavoro: 6, desc: "istruzione e valore del suolo, serve tutti i quartieri" },
-  museum:  { t: 31, nome: "Museo", key: "n", cost: 4500, mensile: 140, raggio: 13, col: "#2f9a9a", sblocco: 5000, peso: 1.5, lavoro: 12, desc: "turismo, valore del suolo e clienti a hotel e negozi vicini" },
-  theatre: { t: 32, nome: "Teatro", key: "t", cost: 3200, mensile: 110, raggio: 12, col: "#c23a4e", sblocco: 3000, peso: 1.2, lavoro: 10, desc: "intrattenimento, turismo e valore alto del suolo" },
+  library: { t: 30, nome: _t("Biblioteca"), key: "y", cost: 900, mensile: 35, raggio: 10, col: "#b5683a", sblocco: 600, peso: 1, lavoro: 6, desc: _t("istruzione e valore del suolo, serve tutti i quartieri") },
+  museum:  { t: 31, nome: _t("Museo"), key: "n", cost: 4500, mensile: 140, raggio: 13, col: "#2f9a9a", sblocco: 5000, peso: 1.5, lavoro: 12, desc: _t("turismo, valore del suolo e clienti a hotel e negozi vicini") },
+  theatre: { t: 32, nome: _t("Teatro"), key: "t", cost: 3200, mensile: 110, raggio: 12, col: "#c23a4e", sblocco: 3000, peso: 1.2, lavoro: 10, desc: _t("intrattenimento, turismo e valore alto del suolo") },
 };
 const CUL_IDS = Object.keys(CUL), culOf = t => CUL_IDS.find(k => CUL[k].t === t);
 const culCov = { library: new Float32Array(N), museum: new Float32Array(N), theatre: new Float32Array(N) };
@@ -2093,10 +2531,10 @@ function culWrap(){   // js_20 è caricato dopo: aggancio a svcIndicators al pri
     if (!CUL[tl]) return ap(tl, p);
     if (!p.ok.length) return;
     const c = CUL[tl];
-    if (!culUnl(tl)){ toast(`${c.nome}: si sblocca a ${fmt(c.sblocco)} abitanti.`); return; }
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (!culUnl(tl)){ toast(_t`${c.nome}: si sblocca a ${fmt(c.sblocco)} abitanti.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; const i = p.ok[0]; S.tiles[i] = c.t; S.level[i] = 0; refreshAll();
-    toast(culOk(i) ? `${c.nome} aperto: ${c.desc}.` : `${c.nome}: serve una strada vicina e la corrente per funzionare.`);
+    toast(culOk(i) ? _t`${c.nome} aperto: ${c.desc}.` : _t`${c.nome}: serve una strada vicina e la corrente per funzionare.`);
   };
   const pc = previewColor; previewColor = () => (CUL[tool] && preview && preview.cost <= S.money) ? CUL[tool].col + "99" : pc();
   const hint = hintText;
@@ -2104,32 +2542,32 @@ function culWrap(){   // js_20 è caricato dopo: aggancio a svcIndicators al pri
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse|Molti negozi)/.test(h)) return h;
     const pop = S.stats.pop || 0;
-    for (const k of CUL_IDS) if (culN[k] && culAct[k] < culN[k]) return `${k === "library" ? "Una" : "Un"} ${CUL[k].nome} è inattiv${k === "library" ? "a" : "o"}: serve una strada vicina e la corrente.`;
-    if (pop >= CUL.library.sblocco && !culN.library) return "I cittadini chiedono cultura: una Biblioteca vicino alle case alza istruzione e valore del suolo (tasto L).";
-    if (pop >= CUL.theatre.sblocco && !culN.theatre) return "La città è grande: un Teatro porta svago, visitatori e valore alto in zona (tasto T).";
-    if (pop >= CUL.museum.sblocco && !culN.museum) return "Un Museo attira visitatori e fa salire il valore dei quartieri vicini (tasto M).";
-    if (culTot() && pop >= 8000 && culIdx < 25) return "Poca cultura: la Biblioteca, il Teatro o il Museo non coprono abbastanza case, ampliane la zona.";
+    for (const k of CUL_IDS) if (culN[k] && culAct[k] < culN[k]) return k === "library" ? _t`Una ${CUL[k].nome} è inattiva: serve una strada vicina e la corrente.` : _t`Un ${CUL[k].nome} è inattivo: serve una strada vicina e la corrente.`;
+    if (pop >= CUL.library.sblocco && !culN.library) return _t("I cittadini chiedono cultura: una Biblioteca vicino alle case alza istruzione e valore del suolo (tasto L).");
+    if (pop >= CUL.theatre.sblocco && !culN.theatre) return _t("La città è grande: un Teatro porta svago, visitatori e valore alto in zona (tasto T).");
+    if (pop >= CUL.museum.sblocco && !culN.museum) return _t("Un Museo attira visitatori e fa salire il valore dei quartieri vicini (tasto M).");
+    if (culTot() && pop >= 8000 && culIdx < 25) return _t("Poca cultura: la Biblioteca, il Teatro o il Museo non coprono abbastanza case, ampliane la zona.");
     return h;
   };
   const fb = fillBudget;
   fillBudget = function(){
     fb();
     const n = culTot(), v = culIdx;
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Cultura</span><span class="${v < 30 && n ? "no" : v > 60 ? "ok" : ""}">${v} / 100 · ${n ? culN.library + " bibl., " + culN.museum + " musei, " + culN.theatre + " teatri" : "nessun edificio"} (${money(-CUL_IDS.reduce((s, k) => s + culN[k] * culMon(k), 0))}/mese)</span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Cultura</span><span class="${v < 30 && n ? "no" : v > 60 ? "ok" : ""}">${v} / 100 · ${n ? culN.library + " bibl., " + culN.museum + " musei, " + culN.theatre + " teatri" : _t("nessun edificio")} (${money(-CUL_IDS.reduce((s, k) => s + culN[k] * culMon(k), 0))}/mese)</span>`);
   };
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x, t = S.tiles[i], k = culOf(t), yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
+    const i = y * W + x, t = S.tiles[i], k = culOf(t), yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
     if (k){
       const c = CUL[k];
       $("infoTitle").textContent = c.nome;
-      $("infoRows").insertAdjacentHTML("beforeend", `<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}<span>Corrente</span>${yn(powered[i], "collegata", "assente")}` +
-        `<span>Effetto</span><span>${c.desc} entro ${c.raggio} caselle</span><span>Cultura città</span><span>${culIdx} / 100</span><span>Costo mensile</span><span>${money(culMon(k))}</span>`);
+      $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}<span>Corrente</span>${yn(powered[i], "collegata", "assente")}` +
+        _t`<span>Effetto</span><span>${c.desc} entro ${c.raggio} caselle</span><span>Cultura città</span><span>${culIdx} / 100</span><span>Costo mensile</span><span>${money(culMon(k))}</span>`);
     } else if ((t === T.R || t === T.C) && CUL_IDS.some(q => culCov[q][i] > 0)){
       const c = Math.max(culCov.library[i], culCov.museum[i], culCov.theatre[i]);
-      $("infoRows").insertAdjacentHTML("beforeend", `<span>Cultura vicina</span><span>${Math.round(Math.min(1, c) * 100)}%</span>`);
+      $("infoRows").insertAdjacentHTML("beforeend", _t`<span>Cultura vicina</span><span>${Math.round(Math.min(1, c) * 100)}%</span>`);
     }
   };
 }
@@ -2176,8 +2614,8 @@ MODS.push({
 function culUpdateBtns(){
   for (const k of CUL_IDS){
     const b = $("tool-" + k); if (!b) continue; const c = CUL[k], sm = b.querySelector("small");
-    if (sm) sm.textContent = culUnl(k) ? "€ " + fmt(c.cost) : "da " + fmt(c.sblocco) + " ab.";
-    b.title = `${c.nome} (${c.key}): ${c.desc}` + (culUnl(k) ? "" : ` (sblocco a ${fmt(c.sblocco)} abitanti)`);
+    if (sm) sm.textContent = culUnl(k) ? "€ " + fmt(c.cost) : "da " + fmt(c.sblocco) + _t(" ab.");
+    b.title = `${c.nome} (${c.key}): ${c.desc}` + (culUnl(k) ? "" : _t` (sblocco a ${fmt(c.sblocco)} abitanti)`);
   }
 }
 {
@@ -2202,10 +2640,10 @@ window.CULX = { CUL, culN, culAct, get idx(){ return culIdx; } };
 // Commissariato, Caserma, Ospedale, Scuola: copertura, indicatori (criminalità/salute/istruzione), grafica, overlay.
 T.SERV ??= 11;
 const SVC = [null,
-  { id:"police",   nome:"Commissariato",       cost:600,  mensile:40,  raggio:9,  cap:600,  col:"#4f86e8", ind:"crim" },
-  { id:"fire",     nome:"Caserma dei pompieri", cost:700,  mensile:45,  raggio:8,  cap:0,    col:"#e5533d", ind:null },
-  { id:"hospital", nome:"Ospedale",            cost:1500, mensile:120, raggio:11, cap:1000, col:"#5fd3b0", ind:"salute" },
-  { id:"school",   nome:"Scuola",              cost:900,  mensile:70,  raggio:10, cap:800,  col:"#f2c744", ind:"istr" },
+  { id:"police",   nome:_t("Commissariato"),       cost:600,  mensile:40,  raggio:9,  cap:600,  col:"#4f86e8", ind:"crim" },
+  { id:"fire",     nome:_t("Caserma dei pompieri"), cost:700,  mensile:45,  raggio:8,  cap:0,    col:"#e5533d", ind:null },
+  { id:"hospital", nome:_t("Ospedale"),            cost:1500, mensile:120, raggio:11, cap:1000, col:"#5fd3b0", ind:"salute" },
+  { id:"school",   nome:_t("Scuola"),              cost:900,  mensile:70,  raggio:10, cap:800,  col:"#f2c744", ind:"istr" },
 ];
 const svcByTool = Object.fromEntries(SVC.slice(1).map((s, k) => [s.id, k + 1]));
 const diffMul = () => (typeof DIFF !== "undefined" ? DIFF.costMul : 1) ?? 1;
@@ -2289,11 +2727,11 @@ Object.assign(window, { policeCoverage, fireCoverage, healthCoverage, schoolCove
   apply = function(tl, p){
     const k = svcByTool[tl]; if (!k) return ap(tl, p);
     if (!p.ok.length) return;
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost; const i = p.ok[0];
     S.tiles[i] = T.SERV; S.level[i] = 0; svcKind[i] = k;
     refreshAll();
-    toast(svcOk(i) ? `${SVC[k].nome} costruito.` : `${SVC[k].nome}: serve una strada vicina e la corrente per funzionare.`);
+    toast(svcOk(i) ? _t`${SVC[k].nome} costruito.` : _t`${SVC[k].nome}: serve una strada vicina e la corrente per funzionare.`);
   };
   const pc = previewColor;
   previewColor = () => (svcByTool[tool] && preview && preview.cost <= S.money) ? SVC[svcByTool[tool]].col + "99" : pc();
@@ -2302,34 +2740,34 @@ Object.assign(window, { policeCoverage, fireCoverage, healthCoverage, schoolCove
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse)/.test(h)) return h;
     const pop = S.stats.pop, n = svcCount;
-    if (pop > 300 && !n[1]) return "Cresce la criminalità: costruisci un Commissariato vicino alle case.";
-    if (pop > 400 && !n[4]) return "Gli uffici e i negozi vogliono cittadini istruiti: costruisci una Scuola.";
-    if (pop > 500 && !n[2]) return "Un incendio sarebbe un disastro: costruisci una Caserma dei pompieri.";
-    if (pop > 700 && !n[3]) return "La salute pubblica cala: costruisci un Ospedale.";
-    if (pop > 800 && IND.crim > 60) return "Criminalità alta: serve un altro Commissariato o più copertura.";
-    if (pop > 800 && IND.salute < 40) return "Pochi abitanti sono coperti dall'ospedale: ampliane la zona.";
+    if (pop > 300 && !n[1]) return _t("Cresce la criminalità: costruisci un Commissariato vicino alle case.");
+    if (pop > 400 && !n[4]) return _t("Gli uffici e i negozi vogliono cittadini istruiti: costruisci una Scuola.");
+    if (pop > 500 && !n[2]) return _t("Un incendio sarebbe un disastro: costruisci una Caserma dei pompieri.");
+    if (pop > 700 && !n[3]) return _t("La salute pubblica cala: costruisci un Ospedale.");
+    if (pop > 800 && IND.crim > 60) return _t("Criminalità alta: serve un altro Commissariato o più copertura.");
+    if (pop > 800 && IND.salute < 40) return _t("Pochi abitanti sono coperti dall'ospedale: ampliane la zona.");
     return h;
   };
   const fb = fillBudget;
   fillBudget = function(){
     fb();
-    const ind = (l, v, bad) => `<span>${l}</span><span class="${(bad ? v > 60 : v < 30) ? "no" : v > (bad ? 30 : 60) ? (bad ? "" : "ok") : ""}">${v} / 100</span>`;
-    $("bRows").insertAdjacentHTML("beforeend", ind("Criminalità", IND.crim, true) + ind("Salute", IND.salute) + ind("Istruzione", IND.istr));
+    const ind = (l, v, bad) => _t`<span>${l}</span><span class="${(bad ? v > 60 : v < 30) ? "no" : v > (bad ? 30 : 60) ? (bad ? "" : "ok") : ""}">${v} / 100</span>`;
+    $("bRows").insertAdjacentHTML("beforeend", ind(_t("Criminalità"), IND.crim, true) + ind(_t("Salute"), IND.salute) + ind(_t("Istruzione"), IND.istr));
   };
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    const i = y * W + x, t = S.tiles[i], rows = [], yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
+    const i = y * W + x, t = S.tiles[i], rows = [], yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`;
     const pc = v => Math.round(v * 100) + "%";
     if (t === T.SERV){
       const k = svcKind[i], s = SVC[k];
       $("infoTitle").textContent = s.nome;
-      rows.push(`<span>Raggio</span><span>${s.raggio} caselle</span>`, `<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}`, `<span>Corrente</span>${yn(powered[i], "collegata", "assente")}`);
-      if (s.cap) rows.push(`<span>Serve fino a</span><span>${s.cap} abitanti</span>`);
-      rows.push(`<span>Costo mensile</span><span>${money(Math.round(s.mensile * diffMul()))}</span>`);
+      rows.push(_t`<span>Raggio</span><span>${s.raggio} caselle</span>`, _t`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}`, _t`<span>Corrente</span>${yn(powered[i], "collegata", "assente")}`);
+      if (s.cap) rows.push(_t`<span>Serve fino a</span><span>${s.cap} abitanti</span>`);
+      rows.push(_t`<span>Costo mensile</span><span>${money(Math.round(s.mensile * diffMul()))}</span>`);
     } else if (t !== T.WATER){
-      rows.push(`<span>Polizia</span><span>${pc(svcAt(1, x, y))}</span>`, `<span>Pompieri</span><span>${pc(svcAt(2, x, y))}</span>`, `<span>Ospedale</span><span>${pc(svcAt(3, x, y))}</span>`, `<span>Scuola</span><span>${pc(svcAt(4, x, y))}</span>`);
+      rows.push(_t`<span>Polizia</span><span>${pc(svcAt(1, x, y))}</span>`, _t`<span>Pompieri</span><span>${pc(svcAt(2, x, y))}</span>`, _t`<span>Ospedale</span><span>${pc(svcAt(3, x, y))}</span>`, _t`<span>Scuola</span><span>${pc(svcAt(4, x, y))}</span>`);
     }
     $("infoRows").insertAdjacentHTML("beforeend", rows.join(""));
   };
@@ -2392,8 +2830,8 @@ MODS.push({
 // ---- pulsante mappa di copertura ----
 {
   const b = document.createElement("button");
-  b.className = "tool"; b.id = "tool-cover"; b.title = "Mappa di copertura (clic per cambiare servizio)";
-  const lab = () => { b.classList.toggle("on", !!svcOverlay); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><b>Copertura</b><small>${svcOverlay ? SVC[svcOverlay].id === "police" ? "polizia" : SVC[svcOverlay].id === "fire" ? "pompieri" : SVC[svcOverlay].id === "hospital" ? "ospedale" : "scuola" : "spenta"}</small>`; };
+  b.className = "tool"; b.id = "tool-cover"; b.title = _t("Mappa di copertura (clic per cambiare servizio)");
+  const lab = () => { b.classList.toggle("on", !!svcOverlay); b.innerHTML = _t`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><b>Copertura</b><small>${svcOverlay ? SVC[svcOverlay].id === "police" ? "polizia" : SVC[svcOverlay].id === "fire" ? "pompieri" : SVC[svcOverlay].id === "hospital" ? "ospedale" : "scuola" : "spenta"}</small>`; };
   b.addEventListener("click", () => { svcOverlay = (svcOverlay + 1) % 5; lab(); dirty = true; });
   lab(); toolsEl.appendChild(b);
 }
@@ -2426,7 +2864,7 @@ MODS.push({
     if (cost > lotCost(1) * 4) calm = Math.max(calm, Math.round(60 / sev()));   // tregua dopo un evento grave
     S.money -= cost; morale = Math.min(1, morale + extraMorale * sev());
     evM.n++; evM.cost += cost;
-    toast(msg + (cost ? ` Ricostruzione: ${money(cost)} (aiuti ${Math.round(aid() * 100)}%).` : ""));
+    toast(msg + (cost ? _t` Ricostruzione: ${money(cost)} (aiuti ${Math.round(aid() * 100)}%).` : ""));
     dirtyHud = true; dirty = true;
   }
   function sampleRisk(){      // rischio reale: lotti scoperti dai pompieri e lotti vicini all'acqua (campione)
@@ -2446,15 +2884,15 @@ MODS.push({
       if (s > bs){ bs = s; best = i; }
     }
     if (best < 0) return false;
-    fire.set(best, 0); report("Incendio! Un lotto in fiamme.", 0, 0.1); bannerT = 99; return true;
+    fire.set(best, 0); report(_t("Incendio! Un lotto in fiamme."), 0, 0.1); bannerT = 99; return true;
   }
   function fireDay(){
     const s = sev();
     for (const [i, age] of [...fire]){
       const c = fireCoverage(i % W, (i / W) | 0);
-      if (rand() < 0.12 + 0.6 * c){ fire.delete(i); report(`Incendio spento (${S.level[i] ? "danni limitati" : "lotto perso"}).`, hit(i, 1), 0.05); continue; }
+      if (rand() < 0.12 + 0.6 * c){ fire.delete(i); report(_t`Incendio spento (${S.level[i] ? _t("danni limitati") : _t("lotto perso")}).`, hit(i, 1), 0.05); continue; }
       near(i, j => { if (built(j) && !fire.has(j) && rand() < (0.14 * s * (S.tiles[j] === T.I ? 1.5 : 1)) * (1 - 0.85 * fireCoverage(j % W, (j / W) | 0))) fire.set(j, 0); });
-      if (age >= 2){ fire.delete(i); report("Un lotto è bruciato.", hit(i, 3), 0.08); } else fire.set(i, age + 1);
+      if (age >= 2){ fire.delete(i); report(_t("Un lotto è bruciato."), hit(i, 3), 0.08); } else fire.set(i, age + 1);
     }
   }
   // ---- alluvione ----
@@ -2476,11 +2914,11 @@ MODS.push({
       near(i, j => { if (!seen.has(j) && wd[j] <= 4 + (rand() < 0.3 ? 1 : 0)){ seen.add(j); q.push(j); } });
     }
     if (!flood.size) return false;
-    report(`Alluvione! ${flood.size} caselle allagate, ${hits} edifici danneggiati.`, dmg, 0.15); bannerT = 99; return true;
+    report(_t`Alluvione! ${flood.size} caselle allagate, ${hits} edifici danneggiati.`, dmg, 0.15); bannerT = 99; return true;
   }
   function floodDay(){
     for (const [i, d] of [...flood]){
-      if (built(i) && rand() < 0.06 * sev() * (parkV[i] > 0.3 ? 0.3 : 1)){ evM.cost += 0; report("L'acqua ha danneggiato un altro edificio.", hit(i, 1), 0.02); }
+      if (built(i) && rand() < 0.06 * sev() * (parkV[i] > 0.3 ? 0.3 : 1)){ evM.cost += 0; report(_t("L'acqua ha danneggiato un altro edificio."), hit(i, 1), 0.02); }
       if (d <= 1) flood.delete(i); else flood.set(i, d - 1);
     }
   }
@@ -2498,7 +2936,7 @@ MODS.push({
       if (d < r * 0.8 && rand() < 0.35) cracks.set(i, 4);
     }
     refreshAll();
-    report(`Terremoto! ${n} edifici colpiti, ${road} tratti di strada spezzati.`, dmg, 0.2); bannerT = 99; return true;
+    report(_t`Terremoto! ${n} edifici colpiti, ${road} tratti di strada spezzati.`, dmg, 0.2); bannerT = 99; return true;
   }
   function trigger(tipo){
     if (!S) return false;
@@ -2509,8 +2947,8 @@ MODS.push({
   window.avvTrigger = trigger;
 
   function banText(){
-    const t = []; if (fire.size) t.push(`Incendio in corso: ${fire.size} lott${fire.size > 1 ? "i" : "o"}`); if (flood.size) t.push(`Alluvione: ${flood.size} caselle allagate`);
-    if (cracks.size) t.push("Terremoto: scosse in corso"); return t.join(" · ");
+    const t = []; if (fire.size) t.push((fire.size > 1 ? _t`Incendio in corso: ${fire.size} lotti` : _t("Incendio in corso: 1 lotto"))); if (flood.size) t.push(_t`Alluvione: ${flood.size} caselle allagate`);
+    if (cracks.size) t.push(_t("Terremoto: scosse in corso")); return t.join(" · ");
   }
   MODS.push({
     id: "avversita",
@@ -2565,7 +3003,7 @@ MODS.push({
   fillBudget = function(){
     fb();
     const a = evM, l = evL;
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Eventi del mese</span><span>${a.n} · ${money(-a.cost)}${l ? ` <span style="color:var(--muted)">(scorso: ${l.n} · ${money(-l.cost)})</span>` : ""}</span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Eventi del mese</span><span>${a.n} · ${money(-a.cost)}${l ? _t` <span style="color:var(--muted)">(scorso: ${l.n} · ${money(-l.cost)})</span>` : ""}</span>`);
   };
 }
 
@@ -2575,7 +3013,7 @@ MODS.push({
 T.TRK ??= 20; T.TRB ??= 21;
 const TRC = { rail:{ cost:25, bridge:80, mensile:0.6 }, station:{ cost:1200, mensile:90, raggio:10 }, tram:{ cost:15, mensile:0.4 }, stop:{ cost:150, mensile:25, raggio:5 },
   port:{ cost:3000, mensile:130, raggio:11 }, airport:{ cost:12000, mensile:450, raggio:8, w:4, h:3, pop:2000 } };
-const TR_NOMI = { 1:"Binari", 2:"Stazione ferroviaria", 3:"Binari del tram", 4:"Fermata del tram", 5:"Porto", 6:"Aeroporto", 7:"Ponte ferroviario", 8:"Passaggio a livello", 9:"Binari con tram", 10:"Passaggio a livello con tram" };
+const TR_NOMI = { 1:_t("Binari"), 2:_t("Stazione ferroviaria"), 3:_t("Binari del tram"), 4:_t("Fermata del tram"), 5:_t("Porto"), 6:_t("Aeroporto"), 7:_t("Ponte ferroviario"), 8:_t("Passaggio a livello"), 9:_t("Binari con tram"), 10:_t("Passaggio a livello con tram") };
 let trKind = new Uint8Array(N);                      // 1 binari, 2 stazione, 3 tram, 4 fermata, 5 porto, 6 aeroporto, 7 ponte (su acqua)
 let trAir = [];                                      // caselle in alto a sinistra degli aeroporti
 let trCov = new Float32Array(N), trPort = new Float32Array(N), trNoise = new Float32Array(N);
@@ -2682,7 +3120,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   const fb = fillBudget;
   fillBudget = function(){
     fb(); const L = S.last, c = trMonthly();
-    $("bRows").insertAdjacentHTML("beforeend", `<span>Trasporti</span><span>${L ? money(-(L.transport ?? 0)) : ""} <span style="color:var(--muted)">(${money(-c)})</span></span>`);
+    $("bRows").insertAdjacentHTML("beforeend", _t`<span>Trasporti</span><span>${L ? money(-(L.transport ?? 0)) : ""} <span style="color:var(--muted)">(${money(-c)})</span></span>`);
   };
 
   // ---- pianificazione e costruzione ----
@@ -2731,7 +3169,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
     if (tl === "bulldoze"){
       const w = p.ok.filter(i => S.tiles[i] === T.WATER);
       if (!w.length) return ap(tl, p);
-      if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+      if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
       for (const i of w) trKind[i] = 0;
       const rest = p.ok.filter(i => S.tiles[i] !== T.WATER);
       if (rest.length) return ap(tl, { ...p, ok: rest });
@@ -2744,9 +3182,9 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
       return;
     }
     if (!TT[tl]) return ap(tl, p);
-    if (!p.ok.length){ if (tl === "port") toast("Il porto va costruito su un lotto libero vicino all'acqua."); else if (tl === "airport") toast(`L'aeroporto richiede un'area libera piana di ${TRC.airport.w}x${TRC.airport.h} caselle.`); return; }
-    if (tl === "airport" && S.stats.pop < TRC.airport.pop && S.best < TRC.airport.pop){ toast(`Aeroporto: si sblocca a ${fmt(TRC.airport.pop)} abitanti.`); return; }
-    if (p.cost > S.money){ toast(`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
+    if (!p.ok.length){ if (tl === "port") toast(_t("Il porto va costruito su un lotto libero vicino all'acqua.")); else if (tl === "airport") toast(_t`L'aeroporto richiede un'area libera piana di ${TRC.airport.w}x${TRC.airport.h} caselle.`); return; }
+    if (tl === "airport" && S.stats.pop < TRC.airport.pop && S.best < TRC.airport.pop){ toast(_t`Aeroporto: si sblocca a ${fmt(TRC.airport.pop)} abitanti.`); return; }
+    if (p.cost > S.money){ toast(_t`Fondi insufficienti: servono ${money(p.cost)}.`); return; }
     S.money -= p.cost;
     for (const i of p.ok){
       const t = S.tiles[i];
@@ -2757,10 +3195,10 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
     if (tl === "airport") trAir.push(p.anchor);
     refreshAll();
     const i = p.ok[0];
-    if (tl === "station") toast("Stazione costruita: serve una seconda stazione collegata dai binari e una strada vicina.");
-    else if (tl === "stop") toast("Fermata costruita: ne servono almeno due collegate dal tram.");
-    else if (tl === "port") toast(roadDist[i] <= ROAD_REACH && powered[i] ? "Porto costruito: più merci per industria e commercio." : "Porto: serve una strada vicina e la corrente per funzionare.");
-    else if (tl === "airport") toast(roadDist[i] <= ROAD_REACH && powered[i] ? "Aeroporto aperto: turismo e lavoro, ma attenzione al rumore." : "Aeroporto: serve una strada vicina e la corrente per funzionare.");
+    if (tl === "station") toast(_t("Stazione costruita: serve una seconda stazione collegata dai binari e una strada vicina."));
+    else if (tl === "stop") toast(_t("Fermata costruita: ne servono almeno due collegate dal tram."));
+    else if (tl === "port") toast(roadDist[i] <= ROAD_REACH && powered[i] ? _t("Porto costruito: più merci per industria e commercio.") : _t("Porto: serve una strada vicina e la corrente per funzionare."));
+    else if (tl === "airport") toast(roadDist[i] <= ROAD_REACH && powered[i] ? _t("Aeroporto aperto: turismo e lavoro, ma attenzione al rumore.") : _t("Aeroporto: serve una strada vicina e la corrente per funzionare."));
   };
   const pc = previewColor;
   previewColor = () => (TT[tool] && preview && preview.cost <= S.money) ? { rail:"#b9a98f99", tram:"#d6a84f99", station:"#e0705899", stop:"#e8c54799", port:"#5aa0e099", airport:"#9ad0e899" }[tool] : pc();
@@ -2769,35 +3207,35 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
     const h = hint();
     if (!/^(La città cresce|Le case grandi|Tasse basse)/.test(h)) return h;
     const pop = S.stats.pop;
-    if (pop > 500 && (derived.jam || 0) > 0.1 && !trSt.stA && !trSt.spA) return "Strade intasate: due Stazioni collegate da Binari, o due Fermate del tram, riducono il traffico.";
-    if (pop > 900 && !trSt.port && S.scenario === "costa") return "Hai il mare: un Porto vicino all'acqua dà impulso a industria e commercio.";
-    if (pop > 1200 && !trSt.port && derived.zones > 40) return "Un Porto vicino all'acqua aumenta il rendimento di industria e negozi.";
-    if (pop >= TRC.airport.pop && !trSt.air) return "La città è grande: un Aeroporto porta turismo e lavoro (ma rumore alle case vicine).";
-    if (trSt.st === 1 || trSt.sp === 1) return "Una sola stazione/fermata non serve: costruiscine una seconda collegata dai binari.";
+    if (pop > 500 && (derived.jam || 0) > 0.1 && !trSt.stA && !trSt.spA) return _t("Strade intasate: due Stazioni collegate da Binari, o due Fermate del tram, riducono il traffico.");
+    if (pop > 900 && !trSt.port && S.scenario === "costa") return _t("Hai il mare: un Porto vicino all'acqua dà impulso a industria e commercio.");
+    if (pop > 1200 && !trSt.port && derived.zones > 40) return _t("Un Porto vicino all'acqua aumenta il rendimento di industria e negozi.");
+    if (pop >= TRC.airport.pop && !trSt.air) return _t("La città è grande: un Aeroporto porta turismo e lavoro (ma rumore alle case vicine).");
+    if (trSt.st === 1 || trSt.sp === 1) return _t("Una sola stazione/fermata non serve: costruiscine una seconda collegata dai binari.");
     return h;
   };
   const si = showInfo;
   showInfo = function(x, y){
     si(x, y);
     if (!inb(x, y)) return;
-    const i = y * W + x, k = trKind[i], rows = [], yn = (b, a, c) => `<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`, pc = v => Math.round(v * 100) + "%";
+    const i = y * W + x, k = trKind[i], rows = [], yn = (b, a, c) => _t`<span class="${b ? "ok" : "no"}">${b ? a : c}</span>`, pc = v => Math.round(v * 100) + "%";
     if (k){
-      $("infoTitle").textContent = TR_NOMI[k] + (k === 3 || k === 4 ? (S.tiles[i] === T.ROAD ? " · su strada" : "") : "");
+      $("infoTitle").textContent = TR_NOMI[k] + (k === 3 || k === 4 ? (S.tiles[i] === T.ROAD ? _t(" · su strada") : "") : "");
       if (k === 2 || k === 4){
         let on = k === 2 ? roadDist[i] <= ROAD_REACH : true;
         const q = [i], seen = new Set(q); let n = 0;
         for (let h = 0; h < q.length; h++){ const c = q[h]; if (trKind[c] === k) n++; for (const [dx, dy] of nb4){ const xx = c % W + dx, yy = ((c / W) | 0) + dy; if (!inb(xx, yy)) continue; const j = yy * W + xx; if (!seen.has(j) && memb(trKind[j], fam(k))){ seen.add(j); q.push(j); } } }
-        rows.push(`<span>Raggio</span><span>${TRC[k === 2 ? "station" : "stop"].raggio} caselle</span>`, `<span>Rete collegata</span>${yn(n >= 2, n + " fermate", "serve una seconda")}`);
-        if (k === 2) rows.push(`<span>Strada</span>${yn(on, "raggiungibile", "troppo lontana")}`);
-        rows.push(`<span>Costo mensile</span><span>${money(Math.round(TRC[k === 2 ? "station" : "stop"].mensile * diffMul()))}</span>`);
+        rows.push(_t`<span>Raggio</span><span>${TRC[k === 2 ? "station" : "stop"].raggio} caselle</span>`, _t`<span>Rete collegata</span>${yn(n >= 2, n + " fermate", _t("serve una seconda"))}`);
+        if (k === 2) rows.push(_t`<span>Strada</span>${yn(on, "raggiungibile", _t("troppo lontana"))}`);
+        rows.push(_t`<span>Costo mensile</span><span>${money(Math.round(TRC[k === 2 ? "station" : "stop"].mensile * diffMul()))}</span>`);
       } else if (k === 5 || k === 6){
-        rows.push(`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", "troppo lontana")}`, `<span>Corrente</span>${yn(powered[i], "collegata", "assente")}`);
-        if (k === 5) rows.push(`<span>Effetto</span><span>+ rendimento industria/negozi</span>`, `<span>Costo mensile</span><span>${money(Math.round(TRC.port.mensile * diffMul()))}</span>`);
-        else rows.push(`<span>Effetto</span><span>${S.stats.pop >= TRC.airport.pop * 0.75 ? "turismo e lavoro" : "serve più popolazione"}</span>`, `<span>Rumore</span><span>case vicine meno ambite</span>`, `<span>Costo mensile</span><span>${money(Math.round(TRC.airport.mensile * diffMul()))}</span>`);
-      } else rows.push(`<span>Costo mensile</span><span>${money(Math.round((k === 3 ? TRC.tram.mensile : TRC.rail.mensile) * diffMul() * 100) / 100)}</span>`);
+        rows.push(_t`<span>Strada</span>${yn(roadDist[i] <= ROAD_REACH, "raggiungibile", _t("troppo lontana"))}`, _t`<span>Corrente</span>${yn(powered[i], "collegata", "assente")}`);
+        if (k === 5) rows.push(_t`<span>Effetto</span><span>+ rendimento industria/negozi</span>`, _t`<span>Costo mensile</span><span>${money(Math.round(TRC.port.mensile * diffMul()))}</span>`);
+        else rows.push(_t`<span>Effetto</span><span>${S.stats.pop >= TRC.airport.pop * 0.75 ? _t("turismo e lavoro") : _t("serve più popolazione")}</span>`, _t`<span>Rumore</span><span>case vicine meno ambite</span>`, _t`<span>Costo mensile</span><span>${money(Math.round(TRC.airport.mensile * diffMul()))}</span>`);
+      } else rows.push(_t`<span>Costo mensile</span><span>${money(Math.round((k === 3 ? TRC.tram.mensile : TRC.rail.mensile) * diffMul() * 100) / 100)}</span>`);
     }
-    if (S.tiles[i] !== T.WATER || k) rows.push(`<span>Trasporto pubblico</span><span>${pc(trCov[i])}</span>`);
-    if (trNoise[i] > 0.05) rows.push(`<span>Rumore aeroporto</span><span class="no">${pc(trNoise[i])}</span>`);
+    if (S.tiles[i] !== T.WATER || k) rows.push(_t`<span>Trasporto pubblico</span><span>${pc(trCov[i])}</span>`);
+    if (trNoise[i] > 0.05) rows.push(_t`<span>Rumore aeroporto</span><span class="no">${pc(trNoise[i])}</span>`);
     $("infoRows").insertAdjacentHTML("beforeend", rows.join(""));
   };
 
@@ -2896,8 +3334,8 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
     port:'<path d="M3 20h18M7 20V6h10M17 6v6" stroke="#e5533d" stroke-width="2.2" fill="none"/><rect x="4" y="14" width="5" height="4" fill="#3f7fd9"/><rect x="10" y="14" width="5" height="4" fill="#e8c547"/>',
     airport:'<path d="M12 2l2 7 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-4z" fill="#dfe5ea"/>',
   };
-  const DEF = [["rail","Binari",TRC.rail.cost],["station","Stazione",TRC.station.cost],["tram","Tram",TRC.tram.cost],["stop","Fermata",TRC.stop.cost],["port","Porto",TRC.port.cost],["airport","Aeroporto",TRC.airport.cost]];
-  const tips = { rail:"Binari (trascina; sull'acqua fanno un ponte)", station:"Stazione ferroviaria (su binari o terreno libero)", tram:"Binari del tram (su strade o terreno libero)", stop:"Fermata del tram (su strada o tram)", port:"Porto (solo vicino all'acqua)", airport:"Aeroporto (4x3 caselle, sblocco a 2.000 abitanti)" };
+  const DEF = [["rail",_t("Binari"),TRC.rail.cost],["station",_t("Stazione"),TRC.station.cost],["tram",_t("Tram"),TRC.tram.cost],["stop",_t("Fermata"),TRC.stop.cost],["port",_t("Porto"),TRC.port.cost],["airport",_t("Aeroporto"),TRC.airport.cost]];
+  const tips = { rail:_t("Binari (trascina; sull'acqua fanno un ponte)"), station:_t("Stazione ferroviaria (su binari o terreno libero)"), tram:_t("Binari del tram (su strade o terreno libero)"), stop:_t("Fermata del tram (su strada o tram)"), port:_t("Porto (solo vicino all'acqua)"), airport:_t("Aeroporto (4x3 caselle, sblocco a 2.000 abitanti)") };
   for (const [id, label, cost] of DEF){
     const b = document.createElement("button");
     b.className = "tool"; b.id = "tool-" + id; b.dataset.tool = id; b.setAttribute("aria-pressed", "false"); b.title = tips[id];
@@ -2929,11 +3367,11 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
 {
   const el = $("tools"), tray = el.parentElement;
   const CATS = [
-    ["Città", ["road", "R", "C", "I", "park", "farm"]],
-    ["Servizi", ["power", "police", "fire", "hospital", "school", "university", "cover"]],
-    ["Economia", ["bank", "hotel", "market", "mall", "logistics", "offices"]],
-    ["Cultura", ["library", "museum", "theatre"]],
-    ["Trasporti", ["rail", "station", "tram", "stop", "port", "airport"]],
+    [_t("Città"), ["road", "R", "C", "I", "park", "farm"]],
+    [_t("Servizi"), ["power", "police", "fire", "hospital", "school", "university", "cover"]],
+    [_t("Economia"), ["bank", "hotel", "market", "mall", "logistics", "offices"]],
+    [_t("Cultura"), ["library", "museum", "theatre"]],
+    [_t("Trasporti"), ["rail", "station", "tram", "stop", "port", "airport"]],
   ];
   const idOf = b => (b.dataset.tool || b.id || "").replace(/^tool-/, "");
   const catOf = id => CATS.findIndex(c => c[1].includes(id));
@@ -2962,12 +3400,12 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   const rd = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
   const meta = n => { try { const o = JSON.parse(rd(SK(n)) || "null"); return o && o.meta && o.data ? o : null; } catch(e){ return null; } };
   const wr = (k, v) => { try { localStorage.setItem(k, v); return true; } catch(e){ return false; } };
-  const fail = () => "Spazio di archiviazione del browser pieno o non disponibile: elimina uno slot e riprova.";
+  const fail = () => _t("Spazio di archiviazione del browser pieno o non disponibile: elimina uno slot e riprova.");
   let warned = 0;
   try { const a = +rd(AK); if (a >= 1 && a <= 3) active = a; } catch(e){}
   // migrazione: l'autosave esistente diventa slot 1 se vuoto
   try { const old = rd(KEY); if (old && !meta(1) && !rd("quartieri.migrato")){ const d = JSON.parse(old);
-    if (d && d.tiles) wr(SK(1), JSON.stringify({ meta: { name: d.name || "Città", day: d.day || 0, pop: 0, ts: Date.now() }, data: d })); }
+    if (d && d.tiles) wr(SK(1), JSON.stringify({ meta: { name: d.name || _t("Città"), day: d.day || 0, pop: 0, ts: Date.now() }, data: d })); }
     wr("quartieri.migrato", "1"); } catch(e){}
   const pack = () => { const d = serialize(); return JSON.stringify({ meta: { name: S.name, day: S.day, pop: S.stats.pop | 0, ts: Date.now() }, data: d }); };
   // save() core: autosave + slot attivo aggiornato (anche al salvataggio mensile)
@@ -2978,26 +3416,26 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
     if (!ok && Date.now() - warned > 60000){ warned = Date.now(); try { toast(fail()); } catch(e){} }
     return ok;
   };
-  const fmt = o => { const t = new Date(o.meta.ts); return t.toLocaleDateString("it-IT") + " " + t.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); };
+  const fmt = o => { const t = new Date(o.meta.ts); return t.toLocaleDateString(LANG === "it" ? "it-IT" : "en-GB") + " " + t.toLocaleTimeString(LANG === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit" }); };
   const sh = document.createElement("div"); sh.className = "sheet"; sh.id = "slotSheet"; sh.hidden = true;
-  sh.innerHTML = '<div class="card" role="dialog" aria-labelledby="slTitle"><h2 id="slTitle">Salva / Carica</h2><p id="slMsg"></p><div id="slRows"></div><div class="row-actions" style="margin-top:14px"><button class="btn primary" id="slClose">Chiudi</button></div></div>';
+  sh.innerHTML = _t('<div class="card" role="dialog" aria-labelledby="slTitle"><h2 id="slTitle">Salva / Carica</h2><p id="slMsg"></p><div id="slRows"></div><div class="row-actions" style="margin-top:14px"><button class="btn primary" id="slClose">Chiudi</button></div></div>');
   document.body.appendChild(sh);
   const st = document.createElement("style");
   st.textContent = ".slrow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}.slrow.act{border-color:var(--accent)}.slrow b{display:block}.slrow small{color:var(--muted)}.slrow .row-actions{margin-top:6px;flex-wrap:wrap}";
   document.head.appendChild(st);
   const $s = id => document.getElementById(id);
   function render(){
-    $s("slMsg").textContent = msg || "Tre slot manuali; lo slot attivo (evidenziato) si aggiorna da solo ogni mese.";
+    $s("slMsg").textContent = msg || _t("Tre slot manuali; lo slot attivo (evidenziato) si aggiorna da solo ogni mese.");
     let h = "";
     for (let n = 1; n <= 3; n++){
       const o = meta(n), p = pend && pend[0] === n ? pend[1] : "";
-      h += `<div class="slrow${active === n ? " act" : ""}"><b>Slot ${n}${active === n ? " (attivo)" : ""}: ${o ? esc(o.meta.name) : "vuoto"}</b>`;
+      h += _t`<div class="slrow${active === n ? " act" : ""}"><b>Slot ${n}${active === n ? " (attivo)" : ""}: ${o ? esc(o.meta.name) : "vuoto"}</b>`;
       if (o) h += `<small>${fmt(o)} · ${o.meta.pop} abitanti</small>`;
       h += '<div class="row-actions">';
-      if (p === "del") h += `<span>Eliminare?</span><button class="btn danger" data-a="del!" data-n="${n}">Elimina</button><button class="btn" data-a="no">Annulla</button>`;
-      else if (p === "ow") h += `<span>Sovrascrivere?</span><button class="btn danger" data-a="save!" data-n="${n}">Sovrascrivi</button><button class="btn" data-a="no">Annulla</button>`;
-      else if (p === "ld") h += `<span>Caricare? Il progresso non salvato va perso.</span><button class="btn primary" data-a="load!" data-n="${n}">Carica</button><button class="btn" data-a="no">Annulla</button>`;
-      else h += `<button class="btn" data-a="${o ? "ow" : "save!"}" data-n="${n}">Salva qui</button>` + (o ? `<button class="btn" data-a="ld" data-n="${n}">Carica</button><button class="btn" data-a="del" data-n="${n}">Elimina</button>` : "");
+      if (p === "del") h += _t`<span>Eliminare?</span><button class="btn danger" data-a="del!" data-n="${n}">Elimina</button><button class="btn" data-a="no">Annulla</button>`;
+      else if (p === "ow") h += _t`<span>Sovrascrivere?</span><button class="btn danger" data-a="save!" data-n="${n}">Sovrascrivi</button><button class="btn" data-a="no">Annulla</button>`;
+      else if (p === "ld") h += _t`<span>Caricare? Il progresso non salvato va perso.</span><button class="btn primary" data-a="load!" data-n="${n}">Carica</button><button class="btn" data-a="no">Annulla</button>`;
+      else h += _t`<button class="btn" data-a="${o ? "ow" : _t("save!")}" data-n="${n}">Salva qui</button>` + (o ? _t`<button class="btn" data-a="ld" data-n="${n}">Carica</button><button class="btn" data-a="del" data-n="${n}">Elimina</button>` : "");
       h += "</div></div>";
     }
     $s("slRows").innerHTML = h;
@@ -3006,22 +3444,22 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   function act(a, n){
     pend = null; msg = "";
     if (a === "ow" || a === "del" || a === "ld") pend = [n, a];
-    else if (a === "save!"){
-      if (wr(SK(n), pack())){ active = n; wr(AK, String(n)); save(); msg = `Salvato nello slot ${n}.`; } else msg = fail();
-    } else if (a === "del!"){ try { localStorage.removeItem(SK(n)); } catch(e){} if (active === n){ active = 0; wr(AK, "0"); } msg = `Slot ${n} eliminato.`; }
-    else if (a === "load!"){
+    else if (a === _t("save!")){
+      if (wr(SK(n), pack())){ active = n; wr(AK, String(n)); save(); msg = _t`Salvato nello slot ${n}.`; } else msg = fail();
+    } else if (a === _t("del!")){ try { localStorage.removeItem(SK(n)); } catch(e){} if (active === n){ active = 0; wr(AK, "0"); } msg = _t`Slot ${n} eliminato.`; }
+    else if (a === _t("load!")){
       try {
         const s = deserialize(meta(n).data); if (!s) throw 0;
         S = s; applyDiff(S); clampCam(); selected = null; $("info").hidden = true; refreshAll(); setSpeed(S.speed); setTool("explore");
-        active = n; wr(AK, String(n)); wr(KEY, JSON.stringify(serialize())); sh.hidden = true; toast(`Caricato: ${S.name}.`); return;
-      } catch(e){ msg = "Salvataggio non leggibile."; }
+        active = n; wr(AK, String(n)); wr(KEY, JSON.stringify(serialize())); sh.hidden = true; toast(_t`Caricato: ${S.name}.`); return;
+      } catch(e){ msg = _t("Salvataggio non leggibile."); }
     }
     render();
   }
   sh.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.id === "slClose"){ sh.hidden = true; return; } act(b.dataset.a === "no" ? "" : b.dataset.a, +b.dataset.n); });
   function open(){ $("budget").hidden = true; pend = null; msg = ""; render(); sh.hidden = false; }
   const mk = (txt, before) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = txt; b.addEventListener("click", open); before.parentNode.insertBefore(b, before); };
-  mk("Salva", $("budgetBtn")); mk("Salva / Carica", $("helpBtn"));
+  mk(_t("Salva"), $("budgetBtn")); mk(_t("Salva / Carica"), $("helpBtn"));
   window.apriSalvataggi = open;
 }
 
@@ -3030,17 +3468,17 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   const KEY = "quartieri.tutorial";                 // "1" = completato o saltato
   const cnt = t => { let c = 0; for (let i = 0; i < N; i++) if (S.tiles[i] === t) c++; return c; };
   const STEPS = [
-    { tool: "road", txt: "1/7 · Scegli lo strumento <b>Strada</b> nel vassoio in basso.", ok: () => tool === "road" },
-    { tool: "road", txt: "2/7 · Trascina sulla mappa (dito o mouse) per tracciare una <b>strada</b> di qualche casella.", base: () => cnt(T.ROAD), ok: b => cnt(T.ROAD) >= b + 3 },
-    { tool: "R", txt: "3/7 · Scegli <b>Residenze</b> e disegna una zona accanto alla strada (entro 3 caselle).", base: () => cnt(T.R), ok: b => tool === "R" && cnt(T.R) > b },
-    { tool: "I", txt: "4/7 · Scegli <b>Industria</b> e disegna una zona vicino alla strada: serve lavoro.", base: () => cnt(T.I), ok: b => tool === "I" && cnt(T.I) > b },
-    { tool: "power", txt: "5/7 · Posa una <b>Centrale</b> che tocchi strada o zone: porta la corrente.", base: () => cnt(T.POWER), ok: b => cnt(T.POWER) > b },
-    { txt: "6/7 · Osserva le barre di <b>domanda</b> R, N, I in alto: dicono cosa serve alla città. Attendi i primi abitanti.", next: 1, ok: () => S.stats.pop > 0 },
-    { btn: "budgetBtn", txt: "7/7 · Apri il <b>Bilancio</b> per vedere entrate, spese e regolare le tasse.", ok: () => !$("budget").hidden },
+    { tool: "road", txt: _t("1/7 · Scegli lo strumento <b>Strada</b> nel vassoio in basso."), ok: () => tool === "road" },
+    { tool: "road", txt: _t("2/7 · Trascina sulla mappa (dito o mouse) per tracciare una <b>strada</b> di qualche casella."), base: () => cnt(T.ROAD), ok: b => cnt(T.ROAD) >= b + 3 },
+    { tool: "R", txt: _t("3/7 · Scegli <b>Residenze</b> e disegna una zona accanto alla strada (entro 3 caselle)."), base: () => cnt(T.R), ok: b => tool === "R" && cnt(T.R) > b },
+    { tool: "I", txt: _t("4/7 · Scegli <b>Industria</b> e disegna una zona vicino alla strada: serve lavoro."), base: () => cnt(T.I), ok: b => tool === "I" && cnt(T.I) > b },
+    { tool: "power", txt: _t("5/7 · Posa una <b>Centrale</b> che tocchi strada o zone: porta la corrente."), base: () => cnt(T.POWER), ok: b => cnt(T.POWER) > b },
+    { txt: _t("6/7 · Osserva le barre di <b>domanda</b> R, N, I in alto: dicono cosa serve alla città. Attendi i primi abitanti."), next: 1, ok: () => S.stats.pop > 0 },
+    { btn: "budgetBtn", txt: _t("7/7 · Apri il <b>Bilancio</b> per vedere entrate, spese e regolare le tasse."), ok: () => !$("budget").hidden },
   ];
   let step = -1, base = 0, timer = 0, lastS = null;
   const box = document.createElement("div"); box.id = "tutBox"; box.hidden = true;
-  box.innerHTML = '<div id="tutTxt"></div><div class="tutAct"><button class="btn" id="tutNext" hidden>Avanti</button><button class="btn" id="tutSkip">Salta</button></div>';
+  box.innerHTML = _t('<div id="tutTxt"></div><div class="tutAct"><button class="btn" id="tutNext" hidden>Avanti</button><button class="btn" id="tutSkip">Salta</button></div>');
   document.body.appendChild(box);
   const st = document.createElement("style");
   st.textContent = "#tutBox{position:fixed;z-index:12;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel-solid);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.4)}#tutBox[hidden]{display:none}.tutAct{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}.tutAct .btn{height:30px}.tut-hi{outline:3px solid var(--accent)!important;outline-offset:2px;animation:tutp 1s ease-in-out infinite}@keyframes tutp{50%{outline-offset:5px}}@media (prefers-reduced-motion:reduce){.tut-hi{animation:none}}";
@@ -3066,7 +3504,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   }
   function end(done){
     step = -1; clearInterval(timer); timer = 0; box.hidden = true; clearHi(); store.set(KEY, "1");
-    if (done) try { toast("Tutorial completato: buon lavoro!"); } catch(e){}
+    if (done) try { toast(_t("Tutorial completato: buon lavoro!")); } catch(e){}
   }
   function start(){
     if (timer) clearInterval(timer);
@@ -3084,7 +3522,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   $("wStart").addEventListener("click", () => { if (!store.get(KEY)) start(); });
   // "Rivedi il tutorial" dal pannello "Come si gioca"
   const row = $("wStart").parentNode, b = document.createElement("button");
-  b.className = "btn"; b.textContent = "Rivedi il tutorial";
+  b.className = "btn"; b.textContent = _t("Rivedi il tutorial");
   b.addEventListener("click", () => { $("welcome").hidden = true; setTool("explore"); start(); });
   row.insertBefore(b, $("wStart"));
   window.avviaTutorial = start;
@@ -3161,7 +3599,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
     if (t.budget){ $("budgetBtn").click(); return; }
     if (t.tool && TOOLS.some(x => x.id === t.tool)) setTool(t.tool);
     if (t.at >= 0) goTo(t.at);
-    else if (!t.tool) toast("Per questo consiglio non c'è un punto preciso sulla mappa.");
+    else if (!t.tool) toast(_t("Per questo consiglio non c'è un punto preciso sulla mappa."));
   });
   // indicatore: il consiglio è cliccabile solo se ha un'azione
   const mark = () => { let ok = false; try { ok = !!target(hintEl.textContent); } catch (e) {} hintEl.classList.toggle("go", ok); };
@@ -3173,7 +3611,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
 // ======================= audio procedurale (WebAudio, senza file) =======================
 // Parte solo dopo il primo gesto; livelli: muto / basso / medio / alto (ricordato). Da muto: nessun nodo attivo, nessun costo.
 {
-  const LIV = [0, 0.25, 0.5, 1], ETI = ["Muto", "Basso", "Medio", "Alto"], ICO = ["🔇", "🔈", "🔉", "🔊"];
+  const LIV = [0, 0.25, 0.5, 1], ETI = [_t("Muto"), _t("Basso"), _t("Medio"), _t("Alto")], ICO = ["🔇", "🔈", "🔉", "🔊"];
   let liv = 1, ctx = null, master = null, amb = null, ambSc = "", gesto = false, last = {};
   try { const v = localStorage.getItem("quartieri.audio"); if (v !== null && LIV[+v] !== undefined) liv = +v; } catch (e) {}
   const on = () => liv > 0 && gesto;
@@ -3241,7 +3679,7 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
   btn.className = "btn"; btn.id = "audioBtn"; btn.type = "button";
   const bb = document.getElementById("budgetBtn"); if (bb) bb.parentNode.insertBefore(btn, bb);
   function agg(){
-    btn.textContent = ICO[liv]; btn.title = `Audio: ${ETI[liv]} (clic per cambiare)`; btn.setAttribute("aria-label", btn.title);
+    btn.textContent = ICO[liv]; btn.title = _t`Audio: ${ETI[liv]} (clic per cambiare)`; btn.setAttribute("aria-label", btn.title);
     if (master) master.gain.setTargetAtTime(LIV[liv] * 0.5, ctx.currentTime, 0.05);
     if (ctx && liv === 0) ctx.suspend(); else if (ctx && ctx.state === "suspended" && gesto) ctx.resume();
     ambiente();
@@ -3290,17 +3728,17 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
 // ======================= logo e identità =======================
 // Logo SVG inline (skyline con i colori delle zone) iniettato nella schermata Nuova partita e in "Come si gioca".
 {
-  const SVG = `<svg viewBox="0 0 270 64" width="210" role="img" aria-label="Quartieri" xmlns="http://www.w3.org/2000/svg">
+  const SVG = `<svg viewBox="0 0 270 64" width="210" role="img" aria-label="${GAME_NAME}" xmlns="http://www.w3.org/2000/svg">
     <rect x="8" y="30" width="22" height="26" rx="2" fill="var(--res)"/><rect x="12" y="35" width="5" height="5" fill="#16202a" opacity=".35"/><rect x="21" y="35" width="5" height="5" fill="#16202a" opacity=".35"/><rect x="12" y="45" width="5" height="5" fill="#16202a" opacity=".35"/>
     <rect x="34" y="14" width="24" height="42" rx="2" fill="var(--com)"/><rect x="39" y="20" width="5" height="5" fill="#16202a" opacity=".35"/><rect x="48" y="20" width="5" height="5" fill="#16202a" opacity=".35"/><rect x="39" y="31" width="5" height="5" fill="#16202a" opacity=".35"/><rect x="48" y="31" width="5" height="5" fill="#16202a" opacity=".35"/>
     <path d="M62 56V34l10-8v8l10-8v8l10-8v30z" fill="var(--ind)"/><rect x="88" y="14" width="5" height="14" fill="var(--ind)"/>
     <rect x="98" y="38" width="22" height="18" rx="2" fill="var(--res)"/><path d="M96 38l13-11 13 11z" fill="var(--accent)"/>
     <path d="M4 58h116" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/>
-    <text x="128" y="40" font-family="Bricolage Grotesque,sans-serif" font-weight="800" font-size="26" fill="currentColor" letter-spacing="-.5">Quartieri</text>
-    <text x="129" y="55" font-family="IBM Plex Sans,sans-serif" font-size="9" fill="var(--muted)" letter-spacing="1.4">COSTRUISCI LA CITTÀ</text>
+    <text x="128" y="40" font-family="Bricolage Grotesque,sans-serif" font-weight="800" font-size="26" fill="currentColor" letter-spacing="-.5">${GAME_NAME}</text>
+    <text x="129" y="55" font-family="IBM Plex Sans,sans-serif" font-size="9" fill="var(--muted)" letter-spacing="1.4">${_t("COSTRUISCI LA CITTÀ")}</text>
   </svg>`;
   const mk = sub => { const d = document.createElement("div"); d.className = "logo"; d.innerHTML = SVG + `<p class="logo-s">${sub}</p>`; return d; };
-  for (const [id, sub] of [["newgame", "Disegna strade, zone e servizi: dal villaggio alla metropoli."], ["welcome", "Un piccolo city-builder: ogni quartiere comincia da una strada."]]){
+  for (const [id, sub] of [["newgame", _t("Disegna strade, zone e servizi: dal villaggio alla metropoli.")], ["welcome", _t("Un piccolo city-builder: ogni quartiere comincia da una strada.")]]){
     const c = document.querySelector(`#${id} .card`); if (c) c.insertBefore(mk(sub), c.firstChild);
   }
 }
@@ -3309,6 +3747,10 @@ let trSt = { rail:0, tram:0, st:0, stA:0, sp:0, spA:0, port:0, portA:0, air:0, a
 try {
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 } catch (e) {}
+
+// Traduce il testo statico di body.html dopo che i dizionari sono caricati.
+translateDOM(document.body);
+document.documentElement.style.setProperty("--tip-label", JSON.stringify(_t("Consiglio")));
 
 // ======================= loop =======================
 let lastT = performance.now(), acc = 0;
@@ -3321,7 +3763,7 @@ function frame(now){
   if (k.has("arrowdown") || k.has("s")){ cam.y += sp; dirty = true; }
   clampCam();
   const step = SPEED_MS[S.speed];
-  if (isFinite(step) && $("welcome").hidden){
+  if (isFinite(step) && $("welcome").hidden && $("newgame")?.hidden !== false){   // tempo fermo finché la città non è fondata
     acc += dt; let n = 0;
     while (acc >= step && n < 6){ dayTick(); acc -= step; n++; }
     if (n === 6) acc = 0;
