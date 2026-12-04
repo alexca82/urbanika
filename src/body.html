@@ -1,0 +1,91 @@
+<title>Quartieri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#16202a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quartieri">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/*CSS*/
+</style>
+
+<canvas id="map" aria-label="Mappa della città"></canvas>
+
+<div class="hud">
+  <div class="bar" role="group" aria-label="Stato della città">
+    <div class="brand"><b id="cityName">Valfiorita</b><span id="date">Gen · Anno 1</span></div>
+    <div class="stat"><small>Fondi</small><output id="money">€ 20.000</output></div>
+    <div class="stat"><small>Abitanti</small><output id="pop">0</output></div>
+    <div class="demand" title="Domanda: residenze, negozi, industria" aria-label="Domanda di zone">
+      <div class="dcol"><div class="dtrack"><div class="dfill" id="dR" style="background:var(--res)"></div></div><i>R</i></div>
+      <div class="dcol"><div class="dtrack"><div class="dfill" id="dC" style="background:var(--com)"></div></div><i>N</i></div>
+      <div class="dcol"><div class="dtrack"><div class="dfill" id="dI" style="background:var(--ind)"></div></div><i>I</i></div>
+    </div>
+    <div class="speed" role="group" aria-label="Velocità">
+      <button id="sp0" data-speed="0" aria-pressed="false" title="Pausa (spazio)">❚❚</button>
+      <button id="sp1" data-speed="1" aria-pressed="true" title="Normale">1×</button>
+      <button id="sp2" data-speed="2" aria-pressed="false" title="Veloce">2×</button>
+      <button id="sp3" data-speed="3" aria-pressed="false" title="Velocissima">4×</button>
+    </div>
+    <button class="btn" id="budgetBtn">Bilancio</button>
+  </div>
+  <div class="hint" id="hint">Traccia una strada: scegli Strada e trascina sulla mappa.</div>
+</div>
+
+<div class="tray"><div class="tools" id="tools" role="toolbar" aria-label="Attrezzi"></div></div>
+
+<div class="info" id="info" hidden>
+  <h3><span id="infoTitle">Lotto</span><button id="infoClose" aria-label="Chiudi">×</button></h3>
+  <div class="rows" id="infoRows"></div>
+</div>
+
+<div class="sheet" id="welcome" hidden>
+  <div class="card" role="dialog" aria-labelledby="wTitle">
+    <h2 id="wTitle">Fonda la tua città</h2>
+    <p>Hai una mappa vuota e dei fondi di partenza che dipendono dallo scenario e dalla difficoltà scelti (Facile, Normale o Difficile). Gli abitanti arrivano se trovano case, lavoro, strade e corrente.</p>
+    <ol>
+      <li>Traccia una <b>strada</b> trascinando sulla mappa.</li>
+      <li>Disegna zone <b>residenziali</b> e <b>industriali</b> entro 3 caselle dalla strada.</li>
+      <li>Costruisci una <b>centrale</b> che tocchi la rete: la corrente passa per strade e lotti.</li>
+      <li>Aggiungi <b>negozi</b> quando la domanda N sale, e <b>parchi</b> per far crescere le case.</li>
+    </ol>
+    <div class="controls">
+      <b>Mouse:</b> trascina per costruire, tasto destro o rotella premuta per spostarti, rotella per lo zoom. Tasti 1–8 per gli attrezzi, spazio per la pausa.<br>
+      <b>Touch:</b> un dito costruisce, due dita spostano e zoomano. Con “Esplora” un dito sposta la mappa e un tocco mostra le info.
+    </div>
+    <div class="row-actions" style="margin-top:14px"><button class="btn primary" id="wStart">Inizia a costruire</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="budget" hidden>
+  <div class="card" role="dialog" aria-labelledby="bTitle">
+    <h2 id="bTitle">Bilancio comunale</h2>
+    <p id="bMonth">Ultimo mese chiuso</p>
+    <div class="rows" id="bRows"></div>
+    <label class="tax" for="tax">Aliquota tasse <output id="taxOut">9%</output></label>
+    <input type="range" id="tax" min="0" max="20" step="1" value="9">
+    <div class="scale"><span>0% più domanda</span><span>20% più entrate</span></div>
+    <div class="controls" style="margin-top:12px">Tasse sopra il 9% frenano la crescita di tutte le zone; sotto il 9% la accelerano (in Difficile i cittadini sono molto più sensibili, in Facile più tolleranti). Strade, centrali e parchi costano ogni mese.</div>
+    <div class="row-actions" style="margin-top:14px">
+      <button class="btn" id="newCityBtn">Nuova città</button>
+      <button class="btn" id="helpBtn">Come si gioca</button>
+      <button class="btn primary" id="bClose">Chiudi</button>
+    </div>
+    <div class="confirm" id="confirmNew" hidden>
+      <p>La città attuale verrà cancellata e ne nascerà una nuova su una mappa diversa.</p>
+      <div class="row-actions"><button class="btn" id="cnNo">Annulla</button><button class="btn danger" id="cnYes">Ricomincia</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<div class="tip" id="tip" hidden></div>
+
+
+<script>
+/*JS*/
+</script>
